@@ -1,0 +1,93 @@
+.gauge .minimum {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.minimum > [aria-hidden] {
+  width: 0;
+  height: 0;
+  border: 5px solid transparent;
+  border-top: 7px solid var(--orange);
+  border-bottom: 0;
+}
+.chart .traceCount {
+  color: var(--text);
+  white-space: nowrap;
+}
+.chart .last {
+  white-space: nowrap;
+}
+.micrograph {
+  display: flex;
+  align-items: stretch;
+  margin-top: 7px;
+  height: 43px;
+  gap: 10px;
+}
+.traceScale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 5.5ch;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tracePlot {
+  position: relative;
+  flex: 1;
+  margin: 6px 4px 6px 0;
+  background:
+    linear-gradient(var(--edge) 1px, transparent 1px) 0 0/100% 50%,
+    linear-gradient(90deg, var(--edge) 1px, transparent 1px) 0 0/20% 100%;
+  box-shadow:
+    inset 0 -1px var(--edge),
+    inset -1px 0 var(--edge);
+}
+.tracePlot > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tracePeak,
+.traceLast {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  background: var(--orange);
+  box-shadow: 0 0 0 1px var(--bg);
+}
+.tracePeak {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--orange);
+  background: var(--bg);
+}
+.minimum abbr {
+  text-decoration: none;
+}
+
+.tcpCounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  border-top: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: 12px;
+  padding: 12px 16px;
+}
+.tcpCounts > :first-child {
+  margin-right: auto;
+}
+.tcpCounts b {
+  color: var(--text);
+}

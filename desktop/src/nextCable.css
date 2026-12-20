@@ -1,0 +1,27 @@
+.cableLabelRow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cableLabelRow input {
+  flex: 1;
+  min-width: 0;
+}
+
+button.nextCable {
+  gap: 4px;
+  padding: 0 8px;
+  height: auto;
+  max-width: 48%;
+  color: var(--mint);
+  font-size: 13px;
+}
+
+.nextCable span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+}

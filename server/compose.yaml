@@ -1,0 +1,23 @@
+name: copperbench
+services:
+  iperf3:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM alpine:3.23
+        RUN apk add --no-cache iperf3
+        USER 65534:65534
+        ENTRYPOINT ["/usr/bin/iperf3", "-s", "-4"]
+    ports:
+      - "${COPPERBENCH_BIND_IP:?Set the wired LAN address of the test server}:5201:5201/tcp"
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+    pids_limit: 32
+    logging:
+      options:
+        max-size: "1m"
+        max-file: "2"

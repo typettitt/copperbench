@@ -1,0 +1,14 @@
+[
+  {"name":"gigabit_target_on_ten_gigabit_server", "target":1000, "peer":10000, "upload":936, "download":948, "up_min":800, "down_min":800, "status":"PASS"},
+  {"name":"fast_ethernet_boundary", "target":100, "upload":80, "download":80, "up_min":80, "down_min":80, "status":"PASS"},
+  {"name":"unknown_peer_zero_download", "target":1000, "upload":950, "download":0, "up_min":800, "down_min":800, "status":"REVIEW"},
+  {"name":"slower_peer_precedes_low_throughput", "target":2500, "peer":1000, "upload":939, "download":930, "up_min":2000, "down_min":2000, "status":"LIMITED"},
+  {"name":"equal_peer_does_not_mask_shortfall", "target":2500, "peer":2500, "upload":1999.9, "download":2200, "up_min":2000, "down_min":2000, "status":"REVIEW"},
+  {"name":"faster_peer_keeps_target_floor", "target":5000, "peer":10000, "upload":4000, "download":4675, "up_min":4000, "down_min":4000, "status":"PASS"},
+  {"name":"reference_cannot_lower_floor", "target":1000, "reference":{"upload":"830.0","download":"855.5"}, "upload":799.9, "download":801, "up_min":800, "down_min":800, "status":"REVIEW"},
+  {"name":"reference_upload_only", "target":1000, "reference":{"upload":"950.0","download":"830.0"}, "upload":855, "download":800, "up_min":855, "down_min":800, "status":"PASS"},
+  {"name":"reference_download_only", "target":1000, "reference":{"upload":"820.0","download":"944.0"}, "upload":915, "download":849.5, "up_min":800, "down_min":849.6, "status":"REVIEW"},
+  {"name":"round_exact_ties_to_even", "target":1000, "reference":{"upload":"942.5","download":"937.5"}, "upload":848.2, "download":843.8, "up_min":848.2, "down_min":843.8, "status":"PASS"},
+  {"name":"binary_float_near_ties", "target":1000, "reference":{"upload":"940.5","download":"943.5"}, "upload":846.4, "download":849.1, "up_min":846.5, "down_min":849.1, "status":"REVIEW"},
+  {"name":"two_direction_reference", "target":10000, "peer":10000, "reference":{"upload":"9400.0","download":"9200.0"}, "upload":8460, "download":8280, "up_min":8460, "down_min":8280, "status":"PASS"}
+]

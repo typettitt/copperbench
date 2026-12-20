@@ -1,0 +1,116 @@
+dialog.runReport {
+  width: min(92%, 640px);
+  max-height: 90dvh;
+  padding: 0;
+}
+.reportActions {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 22px;
+  background: var(--panel);
+}
+.reportActions h2 {
+  margin-right: auto;
+}
+.reportActions button {
+  height: 36px;
+}
+.reportActions label {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.reportActions input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--mint);
+}
+.runReport article {
+  padding: 22px;
+  color: #182433;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.reportHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.runReport [data-state] {
+  color: inherit;
+  border: 1px solid;
+  border-radius: 5px;
+  padding: 3px 8px;
+}
+.reportStamp {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 8px;
+  margin-top: 12px;
+  border: 2px dashed;
+  text-align: center;
+}
+.runReport h3 {
+  margin: 16px 0 8px;
+  padding-top: 10px;
+  border-top: 1px solid #aab6c2;
+  font-size: 14px;
+  break-after: avoid;
+}
+.runReport dl {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.runReport dl div {
+  break-inside: avoid;
+}
+.runReport dt,
+.runReport p {
+  color: #435365;
+  font-size: 13px;
+}
+.runReport p {
+  margin: 12px 0 0;
+}
+.runReport dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+@media print {
+  html:has(.runReport[open]),
+  body:has(.runReport[open]) {
+    color-scheme: light;
+    background: white;
+    height: auto;
+    overflow: visible;
+  }
+  body:has(.runReport[open]) > :not(.runReport),
+  .reportActions,
+  .runReport::backdrop {
+    display: none !important;
+  }
+  dialog.runReport[open] {
+    position: static;
+    margin: 0;
+    border: none;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    background: white;
+  }
+  .runReport article {
+    padding: 0;
+  }
+}

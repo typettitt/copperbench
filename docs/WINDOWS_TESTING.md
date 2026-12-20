@@ -1,0 +1,45 @@
+# Windows 11 simulation checks
+
+Use a trusted source checkout on x64 Windows 11 as a standard user. Install PowerShell 7.4+, Node 24, stable Rust for MSVC and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/), including the C++ build tools, Windows SDK and WebView2.
+
+From the repository root, check tool paths and the shared rate fixture without starting a build or downloading packages.
+
+```powershell
+pwsh -NoProfile -File .\scripts\test-windows.ps1
+```
+
+When the PC is idle, run the frontend build, mocked Chromium tests and Rust tests.
+
+```powershell
+pwsh -NoProfile -File .\scripts\test-windows.ps1 -Run
+```
+
+Add `-Native` in a signed-in desktop session to include the hidden Tauri WebView2 smoke test with in-memory history. The runner rejects this option in session 0 or a non-interactive environment before creating a workspace. WebView2 can return `0x80070578` (invalid window handle) without a signed-in desktop. Use `-Run` alone for SSH. See [Microsoft's guidance on WebView2 and session 0](https://learn.microsoft.com/en-us/troubleshoot/microsoft-edge/development/webview2-fails-as-system-user).
+
+Record the Windows build, WebView2 version and each suite's outcome. Installer behavior, visible scaling and physical Ethernet still require separate validation.
+
+The script requests below-normal priority and uses one Cargo job, one Rust test thread and one Playwright worker. It omits Rust debug symbols to reduce temporary disk use. These settings do not cap total CPU or memory. A cold build can consume several GB. Package and browser downloads require internet access. The simulated browser suite starts Vite on loopback port 1420. Leave the port free.
+
+The temporary workspace contains the source copy, Chromium, binaries and screenshots. Cleanup runs on normal completion and test failure, so capture console output for debugging. After a hard interruption, inspect the printed temporary directory before removing it. Standard npm and Cargo caches can persist. The runner installs no services and performs no live cable tests.
+
+## Offline x64 MSI inspection
+
+Use Python 3.11 or newer. The portable self-test exercises nine synthetic cases, including incorrect architecture, product, version, external cabinet references and missing or duplicated payload files.
+
+```sh
+python3 -I scripts/test-windows-msi.py --self-test
+```
+
+On Windows, use an existing trusted Tauri MSI and the exact checkout that produced it, including the same line endings. From the repository root, select one local artifact and run the explicit check.
+
+```powershell
+$bundle = '.\desktop\src-tauri\target\release\bundle\msi'
+$packages = @(Get-ChildItem -LiteralPath $bundle -Filter '*.msi' -File -ErrorAction Stop)
+if ($packages.Count -ne 1) { throw 'Select exactly one x64 MSI.' }
+py -3 -I .\scripts\test-windows-msi.py --msi $packages[0].FullName
+if ($LASTEXITCODE -ne 0) { throw 'MSI inspection failed.' }
+```
+
+This uses the [Windows Installer read-only database API](https://learn.microsoft.com/en-us/windows/win32/api/msiquery/nf-msiquery-msiopendatabasew). It checks the x64 template, product name and version, embedded cabinet references, one nonempty CopperBench executable entry, and the filenames and sizes of the configured resources including LICENSE and NOTICE. Record the SHA-256 printed on success. The inspector makes no downloads and never invokes the installer.
+
+Metadata alone cannot establish publisher identity or payload integrity. Verify signing separately. Use a disposable Windows 11 guest to test installation, first launch, a saved simulation after restart, and uninstall. Record the artifact hash and OS build with those results.

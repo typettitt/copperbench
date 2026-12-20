@@ -1,0 +1,12 @@
+# Changelog
+
+## v0.1.0
+
+CopperBench’s first source release helps you compare Ethernet cables on a working LAN.
+
+- On macOS, run Quick to check the link and gateway replies. Add a wired iPerf3 peer for separate upload and download measurements in Full.
+- Pin a baseline, compare saved runs, export CSV or print one result with its cable label hidden by default.
+- Inspect supported Ethernet adapters on Linux and check link availability on Windows 11. Debug builds include offline simulations.
+- Use the opt-in MCP server to prepare a Linux peer and open the configured Mac app. You choose when to start the test. The release server exposes no tools by default.
+
+Build locally from source. This version includes no prebuilt installers. Measurements cover the whole network path and cannot certify a cable category.

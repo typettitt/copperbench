@@ -1,0 +1,35 @@
+.history .toolbar {
+  flex-wrap: wrap;
+}
+.history .pinRun {
+  font-size: 12px;
+  padding: 0 9px;
+  gap: 6px;
+}
+.comparison {
+  background: var(--bg);
+  border-left: 3px solid var(--blue);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.comparison b {
+  color: var(--blue);
+  margin-right: 6px;
+}
+.comparison dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 6px 0 0;
+}
+.comparison dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}

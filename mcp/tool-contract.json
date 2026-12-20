@@ -1,0 +1,140 @@
+{
+  "check_route": {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Compare a Linux kernel route to an expected wired interface and source IPv4 address. Use distinct private IPv4 addresses. This snapshot sends no test packets and cannot establish reachability or throughput.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "destination": {
+          "description": "Private IPv4 address of the intended local peer.",
+          "format": "ipv4",
+          "type": "string"
+        },
+        "device": {
+          "description": "Exact wired device name from list_adapters.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Expected private IPv4 address of this device.",
+          "format": "ipv4",
+          "type": "string"
+        }
+      },
+      "required": [
+        "device",
+        "source",
+        "destination"
+      ],
+      "type": "object"
+    },
+    "name": "check_route"
+  },
+  "launch_desktop": {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Open the approved CopperBench macOS app with the prepared peer and Full mode. The user starts the test.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "launch_desktop"
+  },
+  "list_adapters": {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read local Ethernet adapter names and link speeds without sending packets. Missing speed is unknown. Driver filters can omit real devices.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_adapters"
+  },
+  "prepare_peer": {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Check the configured Linux peer over SSH. A start grant permits a temporary iPerf3 listener for up to ten minutes. Existing listeners are not authenticated.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "prepare_peer"
+  },
+  "simulate": {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Simulate a cable test. The mode must be lowercase 'full' or 'quick'. Defaults to 'full' on a healthy gigabit link. Sends no traffic, saves no history and cannot establish cable health.",
+    "inputSchema": {
+      "$defs": {
+        "Mode": {
+          "enum": [
+            "quick",
+            "full"
+          ],
+          "type": "string"
+        },
+        "Scenario": {
+          "enum": [
+            "healthy",
+            "slow",
+            "downshift",
+            "loss",
+            "busy"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/Mode",
+          "description": "Use lowercase mode values only: 'full' includes transfers, 'quick' omits them."
+        },
+        "peer_mbps": {
+          "description": "Simulated server speed for Full mode.",
+          "enum": [
+            100,
+            1000,
+            2500,
+            5000,
+            10000
+          ],
+          "type": "integer"
+        },
+        "scenario": {
+          "$ref": "#/$defs/Scenario"
+        },
+        "target_mbps": {
+          "description": "Expected Ethernet speed in Mbps. Defaults to 1000.",
+          "enum": [
+            100,
+            1000,
+            2500,
+            5000,
+            10000
+          ],
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "simulate"
+  }
+}

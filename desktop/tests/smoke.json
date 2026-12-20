@@ -1,0 +1,13 @@
+{
+  "app": {
+    "windows": [
+      {
+        "title": "CopperBench Test",
+        "visible": false,
+        "backgroundThrottling": "disabled",
+        "width": 1160,
+        "height": 800
+      }
+    ]
+  }
+}

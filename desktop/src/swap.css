@@ -1,0 +1,20 @@
+.swapPrompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-left: 3px solid var(--orange);
+  background: var(--bg);
+  color: var(--orange);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.swapPrompt button {
+  height: 36px;
+  flex: none;
+  padding-inline: 8px;
+  border-color: #576c82;
+  color: var(--text);
+}

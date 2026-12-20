@@ -1,0 +1,12 @@
+[
+  {"name":"fast_ethernet", "target":100, "link":100, "upload":94, "download":92, "status":"PASS"},
+  {"name":"downshift", "target":1000, "link":100, "upload":null, "download":null, "status":"CHECK"},
+  {"name":"gigabit_boundary", "target":1000, "link":1000, "upload":800, "download":800, "status":"PASS"},
+  {"name":"slow_upload", "target":1000, "link":1000, "upload":799.9, "download":940, "status":"REVIEW"},
+  {"name":"zero", "target":1000, "link":1000, "upload":940, "download":0, "status":"REVIEW"},
+  {"name":"limited", "target":2500, "link":2500, "peer":1000, "upload":940, "download":940, "status":"LIMITED"},
+  {"name":"2g5", "target":2500, "link":2500, "peer":2500, "upload":2310, "download":2200, "status":"PASS"},
+  {"name":"5g", "target":5000, "link":5000, "upload":4000, "download":4100, "status":"PASS"},
+  {"name":"10g_slow", "target":10000, "link":10000, "upload":940, "download":940, "status":"REVIEW"},
+  {"name":"10g", "target":10000, "link":10000, "upload":8500, "download":8100, "status":"PASS"}
+]
