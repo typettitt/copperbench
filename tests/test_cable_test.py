@@ -12,6 +12,9 @@ from unittest.mock import patch
 from scripts import cable_test as cable
 
 
+LAN = "interface: en7\nflags: <UP,HOST>\ninet 10.42.0.3 netmask 0xffffff00"
+
+
 class CableTest(unittest.TestCase):
     def test_partial_and_duplicate_replies_never_create_samples(self):
         output = b"icmp_seq=1 ttl=64 time=0.25 ms\nicmp_seq=2 ttl=64 time=1"
@@ -36,7 +39,7 @@ class CableTest(unittest.TestCase):
                                  "--server", "10.42.0.2", "--peer-mbps", "10000"]), \
                     patch.object(cable, "adapters", return_value=[("en7", "Test adapter")]), \
                     patch.object(cable, "link", return_value=(1000, True, "10.42.0.3", 1500)), \
-                    patch.object(cable, "gateway", return_value="10.42.0.1"), \
+                    patch.object(cable, "run", return_value=LAN), patch.object(cable, "gateway", return_value="10.42.0.1"), \
                     patch.object(cable, "counters", side_effect=[(0, 0, 0, 0), (60, 0, 60, 0)]), \
                     patch.object(cable.subprocess, "Popen") as popen, \
                     patch.object(cable.cable_speed, "measure", return_value=("PASS", "OK")) as transfer:
@@ -71,7 +74,7 @@ class CableTest(unittest.TestCase):
         ]:
             with self.subTest(replies=replies, errors=errors, final=final), \
                     patch.object(cable, "link", side_effect=[state, final]), \
-                    patch.object(cable, "gateway", return_value="10.42.0.1"), \
+                    patch.object(cable, "run", return_value=LAN), patch.object(cable, "gateway", return_value="10.42.0.1"), \
                     patch.object(cable, "counters", side_effect=[(0,0,0,0), (51,errors,51,0)]), \
                     patch.object(cable.subprocess, "Popen") as popen:
                 popen.return_value.communicate.return_value = (f"50 packets transmitted, {replies} packets received", None)
@@ -80,6 +83,24 @@ class CableTest(unittest.TestCase):
 
 
 class SpeedTest(unittest.TestCase):
+    def test_only_direct_private_unicast_peers(self):
+        check = cable.cable_speed.direct_source
+        def lookup(*args):
+            return LAN
+        self.assertEqual(check("10.42.0.2", lookup), ("10.42.0.3", "en7"))
+        for peer in ("10.42.0.0", "10.42.0.255", "10.42.0.3", "10.42.1.2",
+                     "192.0.2.2", "8.8.8.8", "127.0.0.1", "224.0.0.1",
+                     "169.254.1.2", "0.0.0.0", "::1", "fd00::1", "example.invalid"):
+            with self.subTest(peer=peer):
+                self.assertIsNone(check(peer, lookup))
+        for bad in ("GATEWAY", "BROADCAST", "LOCAL", "REJECT", "BLACKHOLE"):
+            self.assertIsNone(check("10.42.0.2", lambda *args: LAN.replace("HOST", bad)))
+        for bad in ("", "interface: en7", LAN.replace("en7", "utun1"),
+                    LAN.replace("0xffffff00", "0xff00ff00"), LAN.replace("0xffffff00", "0x0")):
+            self.assertIsNone(check("10.42.0.2", lambda *args: bad))
+        self.assertIsNone(check("10.42.0.2", lookup, "en0"))
+        self.assertIsNone(check("10.42.0.2", lookup, "en7", "10.42.0.4"))
+
     def test_valid_speed(self):
         result = '{"end":{"sum_received":{"bits_per_second":941100000,"seconds":5.02}}}'
         self.assertEqual(cable.cable_speed.receiver_mbps(result,5),941.1)
@@ -102,7 +123,7 @@ class SpeedTest(unittest.TestCase):
                 speed.set_thresholds(row)
                 result = speed.measure(row, "en7", "10.42.0.2",
                                        state, lambda d: state, lambda d: next(counts),
-                                       lambda *cmd: "interface: en7", lambda *a: None, lambda _: "10.42.0.1")
+                                       lambda *cmd: LAN, lambda *a: None, lambda _: "10.42.0.1")
                 self.assertEqual(result[0], status)
 
 

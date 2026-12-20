@@ -226,8 +226,25 @@ fn smoke_done(app: AppHandle, error: String) {
     }
 }
 
+// Only load the packaged UI or, during development, the fixed Vite origin.
+fn local_navigation(url: &tauri::Url) -> bool {
+    if !url.username().is_empty() || url.password().is_some() {
+        return false;
+    }
+    match (url.scheme(), url.host_str(), url.port()) {
+        ("tauri", Some("localhost"), None) => true,
+        ("http", Some("tauri.localhost"), None) => cfg!(target_os = "windows"),
+        ("http", Some("127.0.0.1"), Some(1420)) => cfg!(dev),
+        _ => false,
+    }
+}
+
 fn main() {
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default().plugin(
+        tauri::plugin::Builder::<tauri::Wry>::new("local-navigation")
+            .on_navigation(|_, url| local_navigation(url))
+            .build(),
+    );
     #[cfg(all(debug_assertions, feature = "smoke"))]
     let builder = builder
         .on_page_load(|window, payload| {
@@ -296,6 +313,27 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn navigation_stays_in_the_app() {
+        let allowed = |s| local_navigation(&tauri::Url::parse(s).unwrap());
+        assert!(allowed("tauri://localhost/index.html"));
+        assert_eq!(
+            allowed("http://tauri.localhost/"),
+            cfg!(target_os = "windows")
+        );
+        assert_eq!(allowed("http://127.0.0.1:1420/"), cfg!(dev));
+        for other in [
+            "https://example.invalid/",
+            "http://127.0.0.1:8080/",
+            "http://10.42.0.2/",
+            "tauri://localhost.example.invalid/",
+            "data:text/plain,hello",
+            "file:///tmp/example",
+        ] {
+            assert!(!allowed(other));
+        }
+    }
 
     fn request(device: &str) -> Request {
         serde_json::from_value(serde_json::json!({

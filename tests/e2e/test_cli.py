@@ -117,6 +117,18 @@ class Conditions(Sandbox):
     test_ip_change = scenario_test(dict(new_ip="10.42.0.4"), "CHECK", dict(upload_mbps=""))
     test_mtu_change = scenario_test(dict(new_mtu=1400), "CHECK", dict(upload_mbps=""))
 
+    def test_off_lan_gateway_never_starts_ping_or_transfer(self):
+        for gateway in ("8.8.8.8", "192.0.2.1", "10.42.1.1", "10.42.0.255"):
+            with self.subTest(gateway=gateway):
+                self.configure(gateways=[gateway])
+                self.once(*FULL, status="INCONCLUSIVE")
+                self.assertEqual(self.calls("ping"), [])
+                self.assertEqual(self.calls("iperf3"), [])
+
+    def test_off_subnet_server_never_starts_iperf(self):
+        self.once("--server", "10.42.1.2", status="INCONCLUSIVE")
+        self.assertEqual(self.calls("iperf3"), [])
+
     def test_gateway_changed_before_upload(self):
         self.configure(gateways=["10.42.0.1", "10.42.0.1", "10.42.0.254"])
         self.once(*FULL, status="INCONCLUSIVE")

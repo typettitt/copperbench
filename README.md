@@ -23,7 +23,7 @@
 
 <div align="center">
 
-[Quick start](#quick-start) · [Platform support](#platform-support) · [Test a cable](#test-a-cable) · [For AI agents](#for-ai-agents) · [Mac CLI](scripts/README.md)
+[Quick start](#quick-start) · [Platform support](#platform-support) · [Test a cable](#test-a-cable) · [Privacy](#privacy-and-network-traffic) · [For AI agents](#for-ai-agents) · [Mac CLI](scripts/README.md)
 
 </div>
 
@@ -71,7 +71,13 @@ Live tests require a Mac with a wired connection and a gateway that answers ping
 
 A 10 Gbps server can still sit behind a 1 Gbps switch port. Enter the server’s **negotiated port speed** if you know it. A slow result can come from either computer, the switch or the cable. CopperBench screens the whole path. It cannot certify a cable category or locate a broken pin.
 
-History stays local. Cable labels are optional. [Compare runs, set reference thresholds or export results](desktop/README.md).
+Cable labels are optional. [Compare runs, set reference thresholds or export results](desktop/README.md).
+
+## Privacy and network traffic
+
+**Your measurements stay on your computer.** CopperBench requires no account and has no analytics or automatic uploads. Live tests contact only your gateway and the wired peer you choose on your [local IPv4 subnet](docs/PEER.md#local-addresses).
+
+Building from source downloads dependencies. Optional AI clients and [Windows WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) have their own privacy settings.
 
 ## For AI agents
 

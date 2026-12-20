@@ -65,6 +65,10 @@ elif tool == "route":
                 # The ping phase has completed its final link and gateway reads.
                 Path("ping-finished").touch()
     else:
+        print("flags: <UP,HOST>")
+        if "-ifscope" in args:
+            print("interface:", args[-2])
+            sys.exit(0)
         routes = scenario.get("routes", ["en7"])
         print("interface:", routes[min(tick("routes") - 1, len(routes)-1)])
 elif tool == "netstat":

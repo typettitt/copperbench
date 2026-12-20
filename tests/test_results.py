@@ -5,6 +5,9 @@ from scripts import cable_test as cable
 from scripts import cable_speed as speed
 
 
+LAN = "interface: en7\nflags: <UP,HOST>\ninet 10.42.0.3 netmask 0xffffff00"
+
+
 class RateTests(unittest.TestCase):
     def assess(self, target, up, down, peer="", reference=None):
         row = dict(target_mbps=target, peer_mbps=peer, upload_mbps=up, download_mbps=down)
@@ -53,7 +56,7 @@ class FailureTests(unittest.TestCase):
         ]:
             with self.subTest(output=output, end=end), patch.object(cable.time, "sleep") as sleep, \
                     patch.object(cable, "link", side_effect=[waiting, self.state, self.state]), \
-                    patch.object(cable, "gateway", return_value="10.42.0.1"), \
+                    patch.object(cable, "run", return_value=LAN), patch.object(cable, "gateway", return_value="10.42.0.1"), \
                     patch.object(cable, "counters", side_effect=[(10,0,10,0), end]), \
                     patch.object(cable.subprocess, "Popen") as popen:
                 if isinstance(output, Exception):
@@ -83,7 +86,7 @@ class FailureTests(unittest.TestCase):
                 row = dict(gateway="10.42.0.1", rx_errors=0, tx_errors=0)
                 outcome, _ = speed.measure(row, "en7", "10.42.0.2", self.state,
                                            lambda _: self.state, lambda _: next(counts),
-                                           lambda *cmd: "interface: en7", lambda *a: None, lambda _: "10.42.0.1")
+                                           lambda *cmd: LAN, lambda *a: None, lambda _: "10.42.0.1")
                 self.assertEqual(outcome, status)
                 self.assertEqual(row.get("upload_mbps"), 900 if len(results) == 2 else None)
                 self.assertEqual(row.get("upload_retransmits"), "7" if len(results) == 2 else None)
@@ -99,7 +102,7 @@ class FailureTests(unittest.TestCase):
     def test_cancel_reaps_children(self):
         for ping in (True, False):
             with self.subTest(ping=ping), patch.object(cable, "link", return_value=self.state), \
-                    patch.object(cable, "gateway", return_value="10.42.0.1"), \
+                    patch.object(cable, "run", return_value=LAN), patch.object(cable, "gateway", return_value="10.42.0.1"), \
                     patch.object(cable, "counters"), patch.object(cable.subprocess, "Popen") as popen:
                 proc = popen.return_value
                 proc.__enter__.return_value = proc
@@ -153,7 +156,7 @@ class ResultTests(unittest.TestCase):
                     patch.object(cable, "link", return_value=FailureTests.state), \
                     patch.object(cable, "check", return_value=(
                         dict(status="PASS", gateway="10.42.0.1", mbps=1000, rx_errors=0, tx_errors=0), FailureTests.state)), \
-                    patch.object(cable, "run", return_value="gateway: 10.42.0.1\ninterface: en7"), \
+                    patch.object(cable, "run", return_value="gateway: 10.42.0.1\n" + LAN), \
                     patch.object(cable, "counters", side_effect=[(0,0,0,0),(1,0,1,0),(1,0,1,0),(2,0,2,0)]), \
                     patch.object(speed.shutil, "which", return_value="iperf3"), \
                     patch.object(speed.subprocess, "Popen") as popen:
@@ -190,7 +193,7 @@ class ResultTests(unittest.TestCase):
                     patch.object(cable, "link", return_value=state), \
                     patch.object(cable, "check", return_value=(
                         dict(status="PASS", gateway="10.42.0.1", mbps=100, rx_errors=0, tx_errors=0), state)), \
-                    patch.object(cable, "run", return_value="gateway: 10.42.0.1\ninterface: en7"), \
+                    patch.object(cable, "run", return_value="gateway: 10.42.0.1\n" + LAN), \
                     patch.object(cable, "counters", side_effect=[(0,0,0,0),(1,0,1,0),(1,0,1,0),(2,0,2,0)]), \
                     patch.object(speed.shutil, "which", return_value="iperf3"), \
                     patch.object(speed, "transfer", side_effect=[(94, None), (93, None)]):
@@ -220,11 +223,11 @@ class VerificationTests(unittest.TestCase):
             with patch.object(speed.shutil, "which", return_value="iperf3"), \
                     patch.object(speed, "transfer", return_value=(940, 12)):
                 counts = iter([(10,0,10,0), end])
-                routes = iter(["interface: en7", "interface: " + route])
+                routes = iter([LAN, LAN.replace("en7", route)])
                 state = FailureTests.state
                 row = dict(gateway="10.42.0.1", rx_errors=0, tx_errors=0)
                 status, _ = speed.measure(row, "en7", "10.42.0.2", state, lambda _: state,
-                                          lambda _: next(counts), lambda *cmd: next(routes), lambda *a: None, lambda _: "10.42.0.1")
+                                          lambda _: next(counts), lambda *cmd: LAN if cmd[0] == "ifconfig" else next(routes), lambda *a: None, lambda _: "10.42.0.1")
                 self.assertEqual(status, "INCONCLUSIVE")
                 self.assertNotIn("upload_mbps", row)
                 self.assertNotIn("upload_retransmits", row)

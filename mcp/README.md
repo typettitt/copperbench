@@ -6,9 +6,13 @@ The optional MCP server runs locally over stdio. Your agent can prepare a wired 
 
 The [tool schemas](tool-contract.json) cover every platform and build. Call `tools/list` to see what this process allows. Release builds start with **zero tools**. Review the [security model](#launch-policy) before granting access to local network details.
 
+For LAN-only use, run the agent and model locally with external services disabled. A remote model provider can receive prompts and tool output even when the MCP server itself uses only local stdio.
+
 ## Prepare a peer and open CopperBench
 
 Use a Mac with Ethernet, iPerf3, Node 24, stable Rust and the [desktop prerequisites](../desktop/README.md#try-the-dashboard). Use a Linux peer on the same trusted wired subnet with Python 3, iproute2 and a known SSH host key. Verify the SSH alias and wired IPv4 address yourself. The server has no authentication, so keep TCP 5201 off the internet.
+
+Use a trusted SSH alias for the username, port and identity. CopperBench connects directly to the approved [LAN address](../docs/PEER.md#local-addresses) and disables proxy jumps and forwarding. Verify the host key for that address before connecting.
 
 **One-time build.** Start in a trusted [source checkout](../README.md#quick-start). Give your build agent the repository root and this prompt.
 

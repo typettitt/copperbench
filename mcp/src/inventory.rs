@@ -185,7 +185,7 @@ fn mac_ports(bytes: &[u8]) -> Result<Vec<Value>, String> {
 }
 
 #[cfg(target_os = "macos")]
-pub async fn read() -> Result<Vec<Value>, String> {
+async fn mac_probe(args: &[&str]) -> Result<Vec<u8>, String> {
     use std::{fs::Permissions, os::unix::fs::PermissionsExt, time::Duration};
     // The probe imports its bundled sibling. Disable user and system site
     // packages and run in a fresh private directory with no inherited HOME.
@@ -212,9 +212,38 @@ pub async fn read() -> Result<Vec<Value>, String> {
     cmd.env("PATH", "/usr/bin:/usr/sbin:/bin:/sbin")
         .env("HOME", temp.path())
         .current_dir(temp.path())
-        .args(["-E", "-s", "-S", "-B", "cable_test.py", "--probe"]);
-    let bytes = local::output(cmd, 32 * 1024, Duration::from_secs(20)).await?;
-    mac_ports(&bytes)
+        .args(["-E", "-s", "-S", "-B"])
+        .args(args);
+    local::output(cmd, 32 * 1024, Duration::from_secs(20)).await
+}
+
+#[cfg(target_os = "macos")]
+pub async fn read() -> Result<Vec<Value>, String> {
+    mac_ports(&mac_probe(&["cable_test.py", "--probe"]).await?)
+}
+
+#[cfg(target_os = "macos")]
+pub(super) async fn peer_source(
+    peer: std::net::Ipv4Addr,
+) -> Result<std::net::Ipv4Addr, &'static str> {
+    // Use the same subnet and route policy as iPerf3, before invoking SSH.
+    const CHECK: &str = r#"import sys, cable_test as c
+wired = dict(c.adapters())
+route = c.cable_speed.direct_source(sys.argv[1], c.run)
+if route and route[1] in wired:
+    print(route[0])
+"#;
+    let error = "Peer must be directly connected on a private Ethernet subnet.";
+    let bytes = mac_probe(&["-c", CHECK, &peer.to_string()])
+        .await
+        .map_err(|_| error)?;
+    std::str::from_utf8(&bytes)
+        .map_err(|_| error)?
+        .trim()
+        .parse::<std::net::Ipv4Addr>()
+        .ok()
+        .filter(|ip| ip.is_private())
+        .ok_or(error)
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]

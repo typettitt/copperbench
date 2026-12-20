@@ -115,6 +115,8 @@ def check(dev, target, count, progress=lambda *args: None):
             return finish("INCONCLUSIVE", "No usable IPv4 address or Ethernet gateway")
         time.sleep(0.5)
 
+    if not cable_speed.direct_source(row["gateway"], run, dev, addr, scoped=True):
+        return finish("INCONCLUSIVE", "Gateway must be on this private Ethernet subnet")
     if mtu < 576:
         return finish("INCONCLUSIVE", "Cannot determine usable MTU")
     size = min(1500, mtu) - 28

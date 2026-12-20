@@ -44,13 +44,20 @@ impl Peer {
         self.start.swap(false, Ordering::Relaxed)
     }
 
-    async fn prepare(&self) -> Result<Ready, &'static str> {
-        // SSH cancellation or timeout can leave a remote listener running.
-        // Spend the grant before dispatch, regardless of the reply.
-        let start = self.take_start_grant();
+    fn ssh(&self, source: Ipv4Addr, start: bool) -> tokio::process::Command {
+        // Keep login settings from the trusted alias but pin the network destination.
         let mut cmd = local::command("/usr/bin/ssh");
         cmd.args([
+            "-4",
+            &format!("-oHostName={}", self.ip),
+            "-oCanonicalizeHostname=no",
+            "-oProxyCommand=none",
+            "-oProxyJump=none",
+            "-b",
+            &source.to_string(),
             "-T",
+            "-oVerifyHostKeyDNS=no",
+            "-oUpdateHostKeys=no",
             "-oBatchMode=yes",
             "-oStrictHostKeyChecking=yes",
             "-oClearAllForwardings=yes",
@@ -67,6 +74,15 @@ impl Peer {
             &self.ip.to_string(),
             if start { "start" } else { "existing" },
         ]);
+        cmd
+    }
+
+    async fn prepare(&self) -> Result<Ready, &'static str> {
+        // SSH cancellation or timeout can leave a remote listener running.
+        // Spend the grant before dispatch, regardless of the reply.
+        let start = self.take_start_grant();
+        let source = crate::inventory::peer_source(self.ip).await?;
+        let cmd = self.ssh(source, start);
         let output = local::with_input(
             cmd,
             256,
@@ -197,4 +213,32 @@ fn peer_start_cannot_be_retried_after_ambiguous_completion() {
     assert!(!peer.take_start_grant());
     let existing = Peer::parse("bench,10.42.0.2", false).unwrap();
     assert!(!existing.take_start_grant());
+}
+
+#[test]
+fn alias_preserves_login_settings_without_redirecting_ssh() {
+    let peer = Peer::parse("bench,10.42.0.2", false).unwrap();
+    let cmd = peer.ssh(Ipv4Addr::new(10, 42, 0, 3), false);
+    // Evaluate OpenSSH's effective settings without connecting or using the user's config.
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("config");
+    std::fs::write(&config, "Host bench\n HostName outside.invalid\n User tester\n Port 2222\n ProxyJump relay.invalid\n").unwrap();
+    let result = std::process::Command::new("/usr/bin/ssh")
+        .args(["-G", "-F"])
+        .arg(config)
+        .args(cmd.as_std().get_args())
+        .output()
+        .unwrap();
+    assert!(result.status.success());
+    let settings = String::from_utf8(result.stdout).unwrap();
+    for expected in [
+        "user tester",
+        "port 2222",
+        "hostname 10.42.0.2",
+        "bindaddress 10.42.0.3",
+    ] {
+        assert!(settings.lines().any(|line| line == expected), "{expected}");
+    }
+    assert!(!settings.contains("relay.invalid"));
+    assert!(!settings.contains("outside.invalid"));
 }

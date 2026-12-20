@@ -39,13 +39,47 @@ def receiver_mbps(output, seconds):
     return transfer_metrics(output, seconds)[0]
 
 
+# Python's is_private includes non-global special ranges beyond RFC 1918.
+LAN_RANGES = tuple(map(ipaddress.IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+
+
+def direct_source(host, run, device=None, source=None, scoped=False):
+    """Return the on-link source and device, or None without sending any probes."""
+    try:
+        peer = ipaddress.IPv4Address(host)
+    except ValueError:
+        return None
+    if not any(peer in block for block in LAN_RANGES):
+        return None
+    scope = ("-ifscope", device) if scoped else ()
+    route = run("route", "-n", "get", *scope, str(peer))
+    match = re.search(r"^\s*interface:\s*(en[0-9]+)\s*$", route, re.M)
+    flags = re.search(r"flags:\s*<([^>]+)>", route)
+    if not match or not flags or (device and match[1] != device):
+        return None
+    names = set(flags[1].split(","))
+    if "UP" not in names or names & {"GATEWAY", "BROADCAST", "REJECT", "BLACKHOLE", "LOCAL"}:
+        return None
+    dev = match[1]
+    info = run("ifconfig", dev)
+    for addr, mask in re.findall(r"\binet ([0-9.]+) netmask (0x[0-9a-fA-F]+)\b", info):
+        if source and addr != source:
+            continue
+        try:
+            local = ipaddress.IPv4Address(addr)
+            netmask = ipaddress.IPv4Address(int(mask, 16))
+            network = ipaddress.IPv4Network((addr, str(netmask)), strict=False)
+        except ValueError:
+            continue
+        if (peer in network and peer != local and
+                any(network.subnet_of(block) for block in LAN_RANGES) and
+                (network.prefixlen == 31 or peer not in (network.network_address, network.broadcast_address))):
+            return addr, dev
+    return None
+
+
 def local_peer(host, dev, addr, run):
-    ip = ipaddress.IPv4Address(host)
-    if not ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_unspecified:
-        return False
-    route = run('route', '-n', 'get', host)
-    return (addr != host and re.search(r'interface: ' + dev + r'\b', route)
-            and 'GATEWAY' not in route and 'BROADCAST' not in route)
+    return direct_source(host, run, dev, addr) is not None
 
 
 def transfer(exe, host, dev, addr, reverse, valid, seconds=5):

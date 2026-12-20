@@ -12,6 +12,30 @@ async function failNext(
   );
 }
 
+// Fail before any off-origin request can leave the test browser.
+const blocked = new WeakMap<Page, string[]>();
+test.beforeEach(async ({ page, context, baseURL }) => {
+  const denied: string[] = [];
+  blocked.set(page, denied);
+  const origin = new URL(baseURL!).origin;
+  await context.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin) return route.continue();
+    denied.push(url.origin);
+    return route.abort();
+  });
+  await context.routeWebSocket(
+    (url) => url.origin !== origin.replace("http:", "ws:"),
+    (socket) => {
+      denied.push(new URL(socket.url()).origin);
+      return socket.close();
+    },
+  );
+});
+test.afterEach(async ({ page }) => {
+  expect(blocked.get(page)).toEqual([]);
+});
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     // Each test has its own browser context. A reload retains only saved runs.

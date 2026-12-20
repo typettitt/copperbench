@@ -2,6 +2,8 @@
 
 Start with the user's goal. For a first look, launch the desktop demo. For a physical cable test, check the platform before installing anything. MCP is optional.
 
+For [LAN-only operation](README.md#privacy-and-network-traffic), keep network details and results out of remote model prompts. Use the desktop app on its own or a fully local model and client. Package installation may require downloads. Live tests use private IPv4 on the directly attached Ethernet subnet. Leave IPv6 enabled if the host uses it.
+
 ## Check the environment
 
 - Use the existing checkout when it contains `desktop/package.json`, `desktop/src-tauri/Cargo.toml` and `scripts/`. Otherwise follow the [quick start](README.md#quick-start) to get the source. Keep the checkout intact so Tauri can find the bundled scripts.

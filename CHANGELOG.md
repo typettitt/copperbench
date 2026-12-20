@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.3
+
+- Live tests now skip destinations outside the selected Ethernet adapter’s directly connected private IPv4 subnet.
+- The optional MCP server keeps SSH alias login settings and connects directly to the approved LAN address.
+- The desktop app blocks navigation to external sites. The README explains what stays local and how optional clients handle data.
+
 ## v0.1.2
 
 - Launch the desktop demo from a fresh checkout with the new quick start.

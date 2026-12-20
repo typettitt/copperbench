@@ -4,6 +4,14 @@
 
 Use a trusted test LAN. Start with a known-good lead and keep both switch ports fixed while comparing cables. Schedule Full checks when a busy link will not interrupt calls, backups or games. Each run can fill the link for five seconds in each direction.
 
+## Local addresses
+
+Use a wired IPv4 subnet within `10.0.0.0/8`, `172.16.0.0/12` or `192.168.0.0/16`. For example, a Mac at `10.42.0.3/24` can ping the router at `10.42.0.1` and test a peer at `10.42.0.2`. A peer at `10.42.1.2` is outside that subnet, even though its address is private.
+
+Before sending packets, CopperBench checks the selected interface, its subnet mask and the route to the destination. It skips a measurement if it cannot confirm a direct path. An IPv6-only network cannot run live tests. Dual-stack networks work over IPv4.
+
+A route check describes the current host configuration. It cannot control a router, VPN, proxy, network change or the peer itself. For isolation, use a test LAN with local DHCP and a pingable gateway, block forwarding to other networks for both IP versions and disconnect other uplinks. Keep exported reports and printing destinations local.
+
 ## Start the peer on Linux
 
 Use an existing trusted iPerf3 server on TCP 5201 or follow these steps once per testing session. The [Compose file](../server/compose.yaml) requires Docker Compose v2 with inline Dockerfile support. The first build downloads Alpine and iPerf3.
