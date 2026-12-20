@@ -1,8 +1,58 @@
 # CopperBench desktop
 
-This prototype uses Tauri 2, Rust, SQLite and React with TypeScript. Active measurements require macOS and the Python diagnostics. Release builds omit demo controls and reject simulation requests. Existing saved simulations retain their source labels. The Windows 11 native simulation passed in a signed-in desktop session.
+## Try the dashboard
+
+Install Node.js 24, stable Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. On macOS, install Xcode Command Line Tools with `xcode-select --install` if needed. Live tests use `/usr/bin/python3`. If Cargo is missing after installing Rust, run `source "$HOME/.cargo/env"` in your Mac terminal.
+
+From the repository root, run
+
+```sh
+cd desktop
+npm ci
+npm run tauri dev
+```
+
+Use the desktop window for these steps. Opening Vite in a browser alone leaves the native backend unavailable.
+
+1. Keep **Demo adapter** selected. Choose **Full** and **Healthy connection**, then **Run simulation**. Check the latency trace and the new entry in **History**.
+2. Set **Target link speed** to 2500 Mbps and **Server port speed** to 1000 Mbps. Run again. **LIMITED** means the peer is too slow to verify the target.
+3. Try **Packet loss** or **Server busy**. Cancel a run during download and check that no new row appears.
+
+## Use a physical connection
+
+On macOS, select your Ethernet adapter and run **Quick** first. For upload and download measurements, [set up a wired iPerf3 peer](../docs/PEER.md) and choose **Full**. You can use a [reference run](#reference-runs) to compare throughput against a known-good cable.
 
 On Linux, select a supported wired adapter to inspect its link state, speed, duplex and interface counters. CopperBench reads sysfs on each idle refresh without sending test traffic. Cumulative errors can predate the current cable. An unavailable counter is distinct from zero. The driver filter omits some real adapters and cannot identify every emulated device. Debug builds in virtual machines can use the demo adapter.
+
+On Windows 11, use the [release build](../docs/WINDOWS_TESTING.md#check-link-status) to see Ethernet and Wi-Fi availability. Live cable tests require macOS.
+
+## Build the macOS app
+
+This release build opens without a development server and omits the demo controls. From the repository root, run
+
+```sh
+cd desktop
+npm ci
+npm run tauri -- build --bundles app
+codesign --force --sign - src-tauri/target/release/bundle/macos/CopperBench.app
+codesign --verify --deep --strict src-tauri/target/release/bundle/macos/CopperBench.app
+```
+
+The bundle is at `desktop/src-tauri/target/release/bundle/macos/CopperBench.app`. The ad hoc signature is for local testing only. It does not install or enable the separate [MCP server](../mcp/README.md).
+
+To install and open the app for your account, continue from `desktop`. These commands leave an existing installation untouched.
+
+```sh
+app="$HOME/Applications/CopperBench.app"
+if [ -e "$app" ] || [ -L "$app" ]; then
+  echo "Already installed at $app"
+else
+  mkdir -p "$HOME/Applications" &&
+    ditto src-tauri/target/release/bundle/macos/CopperBench.app "$app" &&
+    codesign --verify --deep --strict "$app" &&
+    open "$app"
+fi
+```
 
 ## Connection and results
 
@@ -32,50 +82,6 @@ For a live Full check on Mac, choose **Reference run** when a matching saved pas
 
 In a Full test on a live Mac adapter, save a private IPv4 address under a name and optionally record the server link speed. Select a saved profile to use it, edit or delete it, or choose Custom to enter a temporary address. Profiles are stored locally in the WebView. Quick checks and simulations omit saved endpoints. See [wired peer setup and troubleshooting](../docs/PEER.md).
 
-## Try the dashboard
-
-Install Node 24, stable Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. From this directory run
-
-```sh
-npm ci
-npm run tauri dev
-```
-
-To build a local macOS app without starting the development server, run these commands from the repository root instead.
-
-```sh
-cd desktop
-npm ci
-npm run tauri -- build --bundles app
-codesign --force --sign - src-tauri/target/release/bundle/macos/CopperBench.app
-codesign --verify --deep --strict src-tauri/target/release/bundle/macos/CopperBench.app
-```
-
-The bundle is at `desktop/src-tauri/target/release/bundle/macos/CopperBench.app`. The ad hoc signature is for local testing only. It does not install or enable the separate [MCP server](../mcp/README.md).
-
-To install the local build for just your user, first make sure there is no existing `CopperBench.app` in your home Applications folder. From `desktop` run
-
-```sh
-ditto src-tauri/target/release/bundle/macos/CopperBench.app "$HOME/Applications/CopperBench.app"
-codesign --verify --deep --strict "$HOME/Applications/CopperBench.app"
-```
-
-If Cargo is unavailable after a local rustup install on macOS, run `source "$HOME/.cargo/env"`. The Vite server alone has no native backend.
-
-1. Leave **Demo adapter** selected. Choose **Full** and **Healthy connection**. Run a simulation and inspect the throughput, latency trace and saved row.
-2. Set **Target link speed** to 2500 Mbps and **Server port speed** to 1000 Mbps. A completed Full run shows LIMITED. Select the first row to compare it with the current settings.
-3. Choose **Packet loss** or **Server busy** to exercise CHECK or INCONCLUSIVE. Cancel a run during download and verify that no new row appears.
-4. For live tests on a Mac, select a physical Ethernet adapter, optionally enter a label and choose Quick. Full uses a private IPv4 iPerf3 peer on that adapter's subnet. Follow the [Mac setup guide](../README.md). Reference selection is still in the original app.
-
-## Architecture
-
-- `src/useDiagnostics.ts` handles adapter selection, the Tauri event channel, cancellation and history. `Readings.tsx` and `HistoryPanel.tsx` render the active or selected result.
-- `src-tauri/src/main.rs` owns single-run state and native file dialogs. `engine.rs` validates requests and simulates the version 1 event and result contract. `platform.rs` routes physical Mac tests to the bundled scripts. Those scripts still score physical runs.
-- `store.rs` keeps completed runs in `runs.sqlite3` in the application-local data directory for `app.copperbench.desktop`. This is separate from the SwiftUI CSV. History shows the latest 200 inserts. Simulations use device `demo`. CSV import appends rows in a transaction, including duplicates if you repeat an import. Export includes all runs, addresses, labels and traces. Keep it private.
-- The [test guide](../CONTRIBUTING.md) separates shared Rust scoring checks, the Mac bridge, mocked browser interactions, the native WebView and physical hardware.
-
-For a local macOS development bundle run `../scripts/build-desktop.sh` from this directory. The resulting app is in `src-tauri/target/debug/bundle/macos/`. It is a development artifact and has not been notarized.
-
 ## Choosing speeds
 
 **Target link speed** is the rate you expect from the cable under test. The initial target is 1000 Mbps. A faster supported rate observed on that adapter raises the suggestion for this session. A downshift never lowers it. A manual selection overrides the suggestion for that adapter until you select **Auto**, quit or reload.
@@ -87,3 +93,12 @@ For a local macOS development bundle run `../scripts/build-desktop.sh` from this
 The stage strip follows actual link, ping and transfer events. Ping shows the number of replies out of 50. Live upload and download gauges show a measured average only after iPerf3 finishes that direction. A dash means no value is available. The orange marker is the minimum for passing, not a measured speed. The chart plots received replies in order. Simulations use synthetic data.
 
 Sample updates go directly to the chart and reply counter. There is no additional polling during the test or per-frame JavaScript timer. The simulator keeps all 50 readings and sends up to 11 sample updates per run. A hardware comparison with the UI on and off is still required to quantify measurement overhead.
+
+## Architecture
+
+- `src/useDiagnostics.ts` handles adapter selection, the Tauri event channel, cancellation and history. `Readings.tsx` and `HistoryPanel.tsx` render the active or selected result.
+- `src-tauri/src/main.rs` owns single-run state and native file dialogs. `engine.rs` validates requests and simulates the version 1 event and result contract. `platform.rs` routes physical Mac tests to the bundled scripts. Those scripts still score physical runs.
+- `store.rs` keeps completed runs in `runs.sqlite3` in the application-local data directory for `app.copperbench.desktop`. This is separate from the SwiftUI CSV. History shows the latest 200 inserts. Simulations use device `demo`. CSV import appends rows in a transaction, including duplicates if you repeat an import. Export includes all runs, addresses, labels and traces. Keep it private.
+- The [test guide](../CONTRIBUTING.md) separates shared Rust scoring checks, the Mac bridge, mocked browser interactions, the native WebView and physical hardware.
+
+For a local macOS development bundle run `../scripts/build-desktop.sh` from this directory. The resulting app is in `src-tauri/target/debug/bundle/macos/`. It is a development artifact and has not been notarized.

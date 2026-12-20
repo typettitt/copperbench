@@ -2,9 +2,11 @@
 
 Use a GitHub issue to describe the observed behavior, expected result, platform and steps to reproduce. For a proposed fix, include a regression test and the checks you ran. Keep each change focused on a single behavior.
 
+To run the app, follow the [quick start](README.md#quick-start). For platform checks, see the [Linux suite](docs/LINUX_TESTING.md#run-the-linux-test-suite), [Windows suite](docs/WINDOWS_TESTING.md#run-the-windows-test-suite) or [Mac CLI and SwiftUI tests](tests/e2e/README.md).
+
 ## Check a change
 
-Use Node 24, current stable Rust with rustfmt and Clippy, and the [Tauri desktop prerequisites](https://v2.tauri.app/start/prerequisites/) for your operating system.
+Use Node 24, current stable Rust with rustfmt and Clippy, and the [Tauri desktop prerequisites](https://v2.tauri.app/start/prerequisites/) for your operating system. Install Chrome for local browser tests and close the development server to free port 1420. Start at the repository root.
 
 ```sh
 cd desktop

@@ -1,6 +1,31 @@
-# Windows 11 simulation checks
+# CopperBench on Windows 11
 
-Use a trusted source checkout on x64 Windows 11 as a standard user. Install PowerShell 7.4+, Node 24, stable Rust for MSVC and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/), including the C++ build tools, Windows SDK and WebView2.
+## Launch the demo
+
+On x64 Windows 11, install Node.js 24, stable Rust for MSVC and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/), including the C++ build tools, Windows SDK and WebView2. Get the [source](../README.md#quick-start) and open PowerShell in the repository root.
+
+```powershell
+cd desktop
+npm.cmd ci
+npm.cmd run tauri dev
+```
+
+Select **Demo adapter**, choose **Full** and click **Run simulation**. The app saves a simulated result in **History**. You can try this on Wi-Fi. Live Quick and Full tests require macOS.
+
+## Check link status
+
+Close the demo. In the same `desktop` directory, build and launch the release executable to see Ethernet and Wi-Fi availability.
+
+```powershell
+npm.cmd run tauri -- build --no-bundle
+if ($LASTEXITCODE -eq 0) { .\src-tauri\target\release\copperbench.exe }
+```
+
+Choose **Refresh adapters** to check again. The release build omits the demo controls.
+
+## Run the Windows test suite
+
+Contributors need PowerShell 7.4 or newer for the test script. Close the development server to free port 1420. Use a standard user account.
 
 From the repository root, check tool paths and the shared rate fixture without starting a build or downloading packages.
 

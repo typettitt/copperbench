@@ -1,6 +1,8 @@
 # CopperBench MCP server
 
-CopperBench runs locally over stdio. Your agent can prepare a wired Linux peer and open the configured Mac dashboard. Inspection and simulation can also run headlessly.
+The desktop app works on its own. For [installation help](../AGENTS.md), start with the onboarding guide.
+
+The optional MCP server runs locally over stdio. Your agent can prepare a wired Linux peer and open the configured Mac dashboard. Inspection and simulation can also run headlessly.
 
 The [tool schemas](tool-contract.json) cover every platform and build. Call `tools/list` to see what this process allows. Release builds start with **zero tools**. Review the [security model](#launch-policy) before granting access to local network details.
 
@@ -8,9 +10,9 @@ The [tool schemas](tool-contract.json) cover every platform and build. Call `too
 
 Use a Mac with Ethernet, iPerf3, Node 24, stable Rust and the [desktop prerequisites](../desktop/README.md#try-the-dashboard). Use a Linux peer on the same trusted wired subnet with Python 3, iproute2 and a known SSH host key. Verify the SSH alias and wired IPv4 address yourself. The server has no authentication, so keep TCP 5201 off the internet.
 
-**One-time build.** Give your build agent the verified source directory and this prompt.
+**One-time build.** Start in a trusted [source checkout](../README.md#quick-start). Give your build agent the repository root and this prompt.
 
-> Check the prerequisites. Follow desktop/README.md to build and locally sign the optimized macOS app. Verify its signature. Run `cargo build --locked --release --manifest-path mcp/Cargo.toml`. Report both absolute paths. Prepare the dedicated client configuration below using my approved SSH alias, address and app path. Show it to me before applying it. Do not change global settings or start a test.
+> Check the prerequisites. Follow the macOS build steps in desktop/README.md and verify the local signature. Return to the repository root. Run `cargo build --locked --release --manifest-path mcp/Cargo.toml`. Report both absolute paths. Prepare the dedicated client configuration below using my approved SSH alias, address and app path. Show it to me before applying it. Do not change global settings or start a test.
 
 **Choose the peer permission.** The example reuses a [wired iPerf3 server](../docs/PEER.md) bound to the exact address. For a peer with iPerf3 installed but stopped, replace `--existing-peer` with `--allow-peer-start`. This permits starting `/usr/bin/iperf3` on that address for ten minutes with GNU timeout. The first preparation attempt consumes the start grant even on timeout. Later calls in that process can only check an existing listener. Neither option installs software, uses sudo or changes firewall rules. An existing listener stays running. The port check cannot identify the listening application.
 

@@ -1,32 +1,40 @@
-# Linux desktop test in a VM
+# CopperBench on Linux
 
-Use a disposable x86-64 Linux VM for packaging, rendering and simulated workflow checks. An emulated network card reports the guest link. It cannot establish the speed, error counters or condition of the host’s physical cable.
+## Launch the app
 
-## Prepare the guest
+Linux can show the link state, speed, duplex and error counters of supported wired adapters. The demo lets you try a Full test without a second computer. Live measurements require macOS.
 
-1. For a full local build, start with Debian 12 or 13 Desktop, two virtual CPUs, 6 GB of RAM and about 40 GB of disk if the host has capacity.
-2. Use a normal non-root account. Outbound access is needed for package downloads. No inbound service, forwarded port, shared home directory, SSH key or repository token is required.
-3. Install Python 3, Node 24, stable Rust with Clippy and rustfmt, and the [Tauri Linux build dependencies](https://v2.tauri.app/start/prerequisites/). Install Chromium system dependencies for Playwright. A headless guest also needs Xvfb and xauth.
-4. In the directory containing the reviewed archive and SHA256SUMS, compare the SHA256SUMS entry with the reviewed digest. Stop on any mismatch. Run the following in Bash. The first npm install makes the locked [Playwright CLI](https://playwright.dev/docs/browsers#install-system-dependencies) available to install Chromium libraries. The suite repeats the clean install.
+Install Node.js 24, stable Rust and the [Tauri Linux dependencies](https://v2.tauri.app/start/prerequisites/), including WebKitGTK 4.1. Get the [source](../README.md#quick-start), then run these commands from the repository root in a desktop session.
+
+```sh
+cd desktop
+npm ci
+npm run tauri dev
+```
+
+Choose **Demo adapter** and click **Run simulation**, or select your wired adapter to inspect it. Counters accumulate over time, so an old error may predate the cable you just plugged in. A virtual machine reports its guest link.
+
+## Run the Linux test suite
+
+For contributors testing in a disposable x86-64 VM, start with Debian 12 or 13 Desktop, two virtual CPUs, 6 GB of RAM and 40 GB of disk. Use a regular account. Install Python 3, Clippy and rustfmt in addition to the prerequisites above. A headless guest also needs Xvfb and xauth.
+
+Close the development server to free port 1420. From the repository root, run the following in Bash. The [Playwright dependency installer](https://playwright.dev/docs/browsers#install-system-dependencies) may request administrator privileges to install system libraries. The test suite runs as your regular user.
 
 ```bash
 (
   set -e -o pipefail
-  sha256sum -c SHA256SUMS
-  tar -xzf CopperBench-v0.1.0-source.tar.gz
-  cd CopperBench
   uname -m
   pkg-config --modversion webkit2gtk-4.1
   node -v
   rustc -V
   (cd desktop && npm ci && npx playwright install-deps chromium)
-  CARGO_BUILD_JOBS=1 ./scripts/test-linux.sh 2>&1 | tee ../linux-test.log
+  CARGO_BUILD_JOBS=1 ./scripts/test-linux.sh 2>&1 | tee linux-test.log
 )
 ```
 
 For a headless guest, prefix the script with `xvfb-run -a` after the variable assignment. The example uses one Rust build job to limit memory pressure. The native smoke workflow uses an in-memory database. It does not start an iPerf3 service.
 
-Expect Python, Chromium, Rust, Clippy and the native simulation to pass, followed by a normal debug build. Confirm the final `Linux checks passed` message before launching `CopperBench/desktop/src-tauri/target/debug/copperbench`. The script skips packaging. Check installers separately.
+Expect Python, Chromium, Rust, Clippy and the native simulation to pass, followed by a normal debug build. Confirm the final `Linux checks passed` message before launching `desktop/src-tauri/target/debug/copperbench`. The script skips packaging. Check installers separately.
 
 ## Debian package smoke test
 
@@ -36,9 +44,10 @@ After the suite passes, build a debug package in a disposable Debian or Ubuntu g
 (
   set -e
   (cd desktop && CI=true CARGO_BUILD_JOBS=1 npm run tauri build -- --debug --bundles deb)
+  version=$(node -p "require('./desktop/src-tauri/tauri.conf.json').version")
   mkdir -p build
   cd build
-  /usr/bin/python3 ../scripts/test-deb.py ../desktop/src-tauri/target/debug/bundle/deb/CopperBench_0.1.0_amd64.deb
+  /usr/bin/python3 ../scripts/test-deb.py "../desktop/src-tauri/target/debug/bundle/deb/CopperBench_${version}_amd64.deb"
 )
 ```
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.2
+
+- Launch the desktop demo from a fresh checkout with the new quick start.
+- Find setup and testing instructions for macOS, Linux and Windows 11 in separate sections.
+- Use [AGENTS.md](AGENTS.md) to guide a coding agent through installation and verification.
+
 ## v0.1.1
 
 The README now shows the app icon and links directly to the macOS, Linux and Windows 11 guides from the platform badges.

@@ -23,27 +23,26 @@
 
 <div align="center">
 
-[Try the app](#try-the-app) · [Test a cable](#test-a-cable) · [For AI agents](#for-ai-agents) · [Mac CLI](scripts/README.md)
+[Quick start](#quick-start) · [Platform support](#platform-support) · [Test a cable](#test-a-cable) · [For AI agents](#for-ai-agents) · [Mac CLI](scripts/README.md)
 
 </div>
 
-## Try the app
+## Quick start
 
-**Start from source.** Download the named source archive and SHA256SUMS from the same release. From the download directory, run `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum -c SHA256SUMS` on Linux. Extract the archive only after verification.
+Try a simulated cable test on macOS, Linux or Windows 11. You can use Wi-Fi and skip the second computer.
 
-**Have an agent set up your bench.** On a Mac with a trusted wired Linux peer, follow the [one-time MCP setup](mcp/README.md#prepare-a-peer-and-open-copperbench). Then ask your agent to prepare the peer and open CopperBench. Check the selected adapter, click **Run test**, and watch the replies and transfer results arrive.
-
-**On Wi-Fi?** Try the [simulated workflow](mcp/README.md#try-a-simulation-in-opencode) or use the desktop demo below. No peer is required.
-
-Install Node.js 24, stable Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). From the source directory, run
+CopperBench ships as source. Install Git, Node.js 24, stable Rust and the [Tauri prerequisites for your operating system](https://v2.tauri.app/start/prerequisites/). Open a terminal and run
 
 ```sh
-cd desktop
+git clone https://github.com/typettitt/copperbench.git
+cd copperbench/desktop
 npm ci
 npm run tauri dev
 ```
 
-Choose **Demo adapter** and **Run simulation** to explore a result without sending test traffic. Simulation is available only in debug builds.
+If you already have the source, start in the `desktop` folder and run just the two npm commands. In Windows PowerShell, use `npm.cmd` if script execution is restricted.
+
+When the window opens, leave **Demo adapter** selected, choose **Full** and **Healthy connection**, then click **Run simulation**. Watch the replies and transfer speeds appear. The result goes into **History** without sending test traffic.
 
 <details>
 <summary>See a Full test in action</summary>
@@ -52,13 +51,19 @@ Choose **Demo adapter** and **Run simulation** to explore a result without sendi
 
 </details>
 
-| Platform | What you can do today |
+## Platform support
+
+The demo is available in debug builds on all three platforms. For physical connections, choose your platform below.
+
+| Platform | What you can check |
 | --- | --- |
 | [macOS](desktop/README.md) | Run live Quick and Full tests with a wired adapter and Xcode Command Line Tools. |
 | [Linux](docs/LINUX_TESTING.md) | Inspect supported wired adapters for speed, duplex and error counters. |
-| [Windows 11](docs/WINDOWS_TESTING.md) | Check link availability and try the simulated workflow in a debug build. |
+| [Windows 11](docs/WINDOWS_TESTING.md) | Check Ethernet and Wi-Fi availability in a release build. |
 
 ## Test a cable
+
+Live tests require a Mac with a wired connection and a gateway that answers pings. For a standalone app, [build the macOS bundle](desktop/README.md#build-the-macos-app).
 
 1. **Start with Quick.** Connect a known-good cable and choose your Ethernet adapter. Set the target to the speed you expect. Quick checks the negotiated link, duplex, interface errors and 50 pings to your IPv4 gateway.
 2. **Add Full for throughput.** Use [iPerf3 and a trusted wired peer](docs/PEER.md) on the same subnet. CopperBench measures upload and download separately. The transfers can briefly saturate your LAN.
@@ -70,15 +75,17 @@ History stays local. Cable labels are optional. [Compare runs, set reference thr
 
 ## For AI agents
 
-Use the [MCP setup guide](mcp/README.md#prepare-a-peer-and-open-copperbench) to build from verified source and approve a fixed peer and app path. Once connected, give your agent this prompt.
+For help installing CopperBench, point your coding agent to [AGENTS.md](AGENTS.md). You can run the desktop app without an agent or MCP.
+
+To have an agent prepare a wired Linux peer and open the Mac app, follow the [one-time MCP setup](mcp/README.md#prepare-a-peer-and-open-copperbench). Once connected, try this prompt.
 
 > Use only CopperBench MCP. Call prepare_peer. If it succeeds, call launch_desktop once in the same session. Tell me the server port speed or say it is unknown. Leave the test for me to start. If either tool is missing or fails, stop and tell me why.
 
-For offline evaluation, follow the [OpenCode simulation walkthrough](mcp/README.md#try-a-simulation-in-opencode). The [tool schemas](mcp/tool-contract.json) describe all supported builds. Discover available tools with `tools/list`. Release builds grant nothing by default. Agents cannot start client measurements or read saved history through MCP.
+To try MCP without a peer, follow the [OpenCode simulation walkthrough](mcp/README.md#try-a-simulation-in-opencode). The [tool schemas](mcp/tool-contract.json) describe all supported builds. Discover available tools with `tools/list`. Release builds grant nothing by default. Agents cannot start client measurements or read saved history through MCP.
 
 ## Contributing
 
-See the [development and testing guide](CONTRIBUTING.md), [desktop architecture](desktop/README.md) and [original SwiftUI app and CLI](scripts/README.md).
+See the [development and testing guide](CONTRIBUTING.md), [desktop architecture](desktop/README.md#architecture) and [original SwiftUI app and CLI](scripts/README.md).
 
 Copyright 2026 Tyler Pettitt · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
