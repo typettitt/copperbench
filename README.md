@@ -1,12 +1,31 @@
-# CopperBench
+<p align="center">
+  <img src="desktop/src-tauri/icons/icon.png" width="96" height="96" alt="CopperBench" />
+</p>
 
-**Did swapping that Ethernet cable actually help?** Run a check with a known-good cable, swap just the cable, then compare link speed, packet loss, latency and throughput on your LAN.
+<h1 align="center">CopperBench</h1>
 
-[Try the app](#try-the-app) · [Test a cable](#test-a-cable) · [For AI agents](#for-ai-agents) · [Mac CLI](scripts/README.md)
+<p align="center">
+  <strong>Did swapping that Ethernet cable actually help?</strong><br />
+  Compare link speed, packet loss, latency and throughput on your LAN before and after a cable swap.
+</p>
+
+<div align="center">
+
+[![macOS](https://img.shields.io/badge/macOS-262626?style=for-the-badge&logo=apple&logoColor=white)](desktop/README.md)
+[![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](docs/LINUX_TESTING.md)
+[![Windows 11](https://img.shields.io/badge/Windows%2011-0078D4?style=for-the-badge)](docs/WINDOWS_TESTING.md)
+
+</div>
 
 [![CopperBench showing a simulated gigabit pass with 50 replies, 936 Mbps upload and 948 Mbps download](docs/images/dashboard.jpg)](docs/images/dashboard.jpg)
 
 *Simulated gigabit run. Both directions cleared the 800 Mbps minimum. Click the image for full resolution.*
+
+<div align="center">
+
+[Try the app](#try-the-app) · [Test a cable](#test-a-cable) · [For AI agents](#for-ai-agents) · [Mac CLI](scripts/README.md)
+
+</div>
 
 ## Try the app
 

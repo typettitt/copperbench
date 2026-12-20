@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.1
+
+The README now shows the app icon and links directly to the macOS, Linux and Windows 11 guides from the platform badges.
+
 ## v0.1.0
 
 CopperBench’s first source release helps you compare Ethernet cables on a working LAN.
