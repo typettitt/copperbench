@@ -2,7 +2,7 @@
 
 ## Launch the app
 
-Linux can show the link state, speed, duplex and error counters of supported wired adapters. The demo lets you try a Full test without a second computer. Live measurements require macOS.
+Linux can show the link state, speed, duplex and error counters of supported wired adapters. The demo lets you try a Full test without a second computer. Live checks are experimental. The Linux ARM64 measurement backend passed Quick and Full on a wired Raspberry Pi 4 with a Windows 11 peer. This headless check did not exercise the Linux desktop UI.
 
 Install Node.js 24, stable Rust and the [Tauri Linux dependencies](https://v2.tauri.app/start/prerequisites/), including WebKitGTK 4.1. Get the [source](../README.md#quick-start), then run these commands from the repository root in a desktop session.
 
@@ -12,7 +12,16 @@ npm ci
 npm run tauri dev
 ```
 
-Choose **Demo adapter** and click **Run simulation**, or select your wired adapter to inspect it. Counters accumulate over time, so an old error may predate the cable you just plugged in. A virtual machine reports its guest link.
+Choose **Demo adapter** and click **Run simulation**, or select your wired adapter to inspect it. Set **Target link speed** to flag a slower link. Auto starts at 1000 Mbps and remembers faster rates seen on that adapter during the session. Counters accumulate over time, so an old error may predate the cable you just plugged in. A virtual machine reports its guest link.
+
+## Live checks
+
+Use a physical Ethernet adapter with a single private IPv4 gateway on its subnet. The driver must report link speed, duplex and packet and error counters through sysfs. Some drivers and virtual devices cannot be identified reliably. Use the demo in a VM.
+
+- **Quick** needs iproute2 with JSON support and permission to open an IPv4 ICMP datagram socket and bind it to the selected device and address. CopperBench checks the binding and verifies direct routes. If the system denies access, review local ping permissions with your administrator.
+- **Full** also needs a trusted iPerf3 with `--bind-dev` support in `/usr/bin`, `/usr/local/bin` or an absolute directory on `PATH` and a [trusted wired peer](PEER.md) on the same subnet. Both transfer directions use the selected source address and device. Each can saturate the LAN for five seconds.
+
+Select the adapter and open **Link details** to check carrier and speed. Follow [Test a cable](../README.md#test-a-cable). If a route points elsewhere, check the selected adapter and subnet before retrying. An inconclusive run does not establish a cable fault.
 
 ## Run the Linux test suite
 
@@ -59,7 +68,7 @@ Record the OS, architecture, WebKit version, build outcome, suite counts and any
 
 ### Linux socket preparation
 
-The desktop test suite exercises route validation, binding to the selected device and source address, and checking both values afterward. The code is test-only. Normal checks use mock sockets or reject invalid routes before opening a socket.
+The desktop test suite exercises route validation, binding to the selected device and source address, and checking both values afterward. The UDP preparation helper below is test-only. Live gateway pings use a separate ICMP socket.
 
 On a Linux host where the current user may bind to the loopback device, run the additional kernel check from the repository root.
 

@@ -1,6 +1,6 @@
 # Set up a wired iPerf3 peer
 
-**Quick** needs a wired Mac and a gateway that answers pings. **Full** adds a second wired machine running iPerf3 on the same IPv4 subnet. An Ubuntu or other Linux box can serve as the peer even though CopperBench on Linux only inspects the link. Simulation needs neither machine.
+**Quick** needs a supported Ethernet adapter and a gateway that answers pings. **Full** adds a second wired machine running iPerf3 on the same IPv4 subnet. The client can run macOS, [Linux](LINUX_TESTING.md#live-checks) or [Windows 11](WINDOWS_TESTING.md#live-checks). Linux and Windows client support is experimental. Both clients have been tested on a wired gigabit path. Simulation needs neither machine.
 
 Use a trusted test LAN. Start with a known-good lead and keep both switch ports fixed while comparing cables. Schedule Full checks when a busy link will not interrupt calls, backups or games. Each run can fill the link for five seconds in each direction.
 
@@ -26,12 +26,12 @@ docker compose -f server/compose.yaml up -d --build
 docker compose -f server/compose.yaml ps
 ```
 
-3. Confirm the service is running and the published port shows the intended address and TCP 5201. The server has no authentication. Keep it off the public internet, avoid wildcard binds and router port forwarding, and limit inbound TCP 5201 to the test Mac. If you cannot restrict access, use an isolated test LAN.
+3. Confirm the service is running and the published port shows the intended address and TCP 5201. The server has no authentication. Keep it off the public internet, avoid wildcard binds and router port forwarding, and limit inbound TCP 5201 to the wired client. If you cannot restrict access, use an isolated test LAN.
 
-## Run the Mac check
+## Run the client check
 
-1. Grant local network access when prompted. Select the wired adapter, enter a cable label and choose the expected link rate. Run **Quick** first. Resolve link, gateway or counter errors before testing throughput.
-2. For **Full**, check `iperf3 --version` on the Mac. Install the client with `brew install iperf3` if needed. Select **Custom** and enter the peer's private IPv4 address without a port, or add a named profile. Set **Server port speed** to the peer's negotiated speed if known. Leave it **Unknown** otherwise.
+1. Grant local network access when prompted. Select the wired adapter, optionally enter a cable label and choose the expected link rate. Run **Quick** first. Resolve link, gateway or counter errors before testing throughput.
+2. For **Full**, check `iperf3 --version` on the client. On macOS, install it with `brew install iperf3` if needed. On Linux, verify support for `--bind-dev`. On Windows, make sure the app can find a trusted `iperf3.exe` on `PATH`. Select **Custom** and enter the peer's private IPv4 address without a port, or add a named profile. Set **Server port speed** to the peer's negotiated speed if known. Leave it **Unknown** otherwise.
 3. Run **Full**. Compare both directions with a known-good run on the same path. A slow peer, switch or busy host can limit throughput. A low reading alone cannot identify a faulty cable.
 
 ## Troubleshoot the first run

@@ -1,6 +1,6 @@
 [package]
 name = "copperbench"
-version = "0.1.3"
+version = "0.2.0"
 edition = "2024"
 license = "Apache-2.0"
 authors = ["Tyler Pettitt"]
@@ -24,8 +24,12 @@ smoke = []
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
 
-[target.'cfg(target_os = "linux")'.dev-dependencies]
+[target.'cfg(target_os = "linux")'.dependencies]
 socket2 = { version = "0.6.7", features = ["all"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis"] }
+windows-sys = { version = "0.61.2", features = ["Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_System_IO", "Win32_System_Threading"] }
+
+# Exercise Windows interface snapshots on non-Windows test hosts.
+[target.'cfg(not(windows))'.dev-dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_System_IO", "Win32_System_Threading"] }

@@ -6,12 +6,18 @@ mod engine;
 mod links;
 #[cfg(any(target_os = "linux", all(test, unix)))]
 mod linux;
+#[cfg(any(target_os = "linux", all(test, unix)))]
+mod linux_live;
+#[cfg(any(target_os = "linux", windows, test))]
+mod live;
 mod platform;
-#[cfg(all(test, unix))]
+#[cfg(any(target_os = "linux", all(test, unix)))]
 mod route;
-#[cfg(test)]
+#[cfg(any(target_os = "linux", windows, test))]
 mod scoring;
 mod store;
+#[cfg(any(windows, test))]
+mod windows_live;
 
 use engine::{Request, Result, Row};
 use serde_json::Value;
@@ -117,7 +123,6 @@ fn run_mode(request: &Request) -> Result<RunMode> {
 
 // Multiple app instances can be open after a handoff. Keep the file in
 // place so every opener locks the same inode, even after a process crash.
-#[cfg(any(target_os = "macos", test))]
 fn lock_live(dir: &std::path::Path) -> Result<std::fs::File> {
     let file = std::fs::File::options()
         // Windows cannot lock an append-only handle.
@@ -155,7 +160,6 @@ async fn start(app: AppHandle, request: Request, events: Channel<Value>) -> Resu
         if mode == RunMode::Simulation {
             engine::simulate(&request, &token, &emit, Duration::from_millis(45))
         } else {
-            #[cfg(target_os = "macos")]
             let _live = lock_live(&worker.path().app_local_data_dir().map_err(err)?)?;
             let reference = if let Some(id) = request.reference_key()? {
                 let state = worker.state::<AppState>();

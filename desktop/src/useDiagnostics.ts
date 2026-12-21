@@ -17,6 +17,7 @@ type Port = {
   name: string;
   speed: number | null;
   active?: boolean;
+  live?: boolean;
   inspection?: Inspection;
 };
 type RuntimeMode = {
@@ -33,9 +34,11 @@ const confirmDelay = 500;
 const labelKey = (value: string) => value.trim().normalize().toLowerCase();
 
 // A successful inventory without this adapter means it was detached.
-// Linux inspection and failed probes provide no swap evidence.
+// Indeterminate carrier and failed probes provide no swap evidence.
 function carrier(port?: Port) {
-  return port?.inspection ? undefined : (port?.active ?? !!port?.speed);
+  return port?.inspection
+    ? (port.inspection.carrier ?? undefined)
+    : (port?.active ?? !!port?.speed);
 }
 
 function useCableSwap(label: string) {
@@ -155,7 +158,8 @@ export function useDiagnostics() {
     if (handoff && network.peer !== server.trim()) return;
     const first =
       (handoff ? ports.find((p) => p.dev === network.route) : undefined) ??
-      ports.find((p) => p.active ?? p.inspection?.carrier ?? !!p.speed) ??
+      ports.find((p) => p.live === true && carrier(p) === true) ??
+      ports.find((p) => carrier(p) === true) ??
       ports[0];
     if (first) setDevice(first.dev);
   }, [runtime, device, network, server]);
@@ -174,7 +178,9 @@ export function useDiagnostics() {
   const port = ports.find((p) => p.dev === device);
   const speed = port?.speed;
   const detected =
-    !demo && carrier(port) && speed && rates.includes(speed) ? speed : 0;
+    !demo && carrier(port) === true && speed && rates.includes(speed)
+      ? speed
+      : 0;
   const suggested = Math.max(1000, observed[device] ?? 0, detected);
   const target = targets[device] ?? suggested;
   function setTarget(value: number | undefined) {
@@ -190,8 +196,11 @@ export function useDiagnostics() {
     (!!runtime &&
       !!device &&
       device !== "demo" &&
-      (runtime.platform === undefined || runtime.platform === "macos") &&
-      !port?.inspection);
+      (runtime.platform === undefined || runtime.platform === "macos"
+        ? !port?.inspection
+        : (runtime.platform === "linux" || runtime.platform === "windows") &&
+          port?.live === true &&
+          !!port.inspection));
   const referenceContext = {
     history,
     device,
@@ -201,19 +210,21 @@ export function useDiagnostics() {
     peer,
   };
   const reference =
-    referenceId && full && !demo && !port?.inspection
+    referenceId && full && !demo && canTest
       ? referenceOptions(referenceContext).find((r) => r.id === referenceId)
       : undefined;
   useEffect(() => {
     if (referenceId && !reference) setReferenceId("");
   }, [referenceId, reference]);
-  const routeTarget = !demo && full && !port?.inspection ? server.trim() : "";
-  const routePending = !!routeTarget && network?.peer !== routeTarget;
-  const linkDown =
+  const routeTarget =
     !demo &&
-    (recovering ||
-      !port ||
-      !(port.active ?? port.inspection?.carrier ?? !!port.speed));
+    full &&
+    (canTest ||
+      (!device && runtime?.platform === "macos" && runtime.launchPeer))
+      ? server.trim()
+      : "";
+  const routePending = !!routeTarget && network?.peer !== routeTarget;
+  const linkDown = !demo && (recovering || !port || carrier(port) !== true);
   const wrongRoute =
     !linkDown && !!routeTarget && !routePending && network?.route !== device;
   const refresh = () => recheck((n) => n + 1);
@@ -307,8 +318,7 @@ export function useDiagnostics() {
       needsLabel ||
       linkDown ||
       wrongRoute ||
-      routePending ||
-      port?.inspection
+      routePending
     )
       return;
     setNotice("");

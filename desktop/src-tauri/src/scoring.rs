@@ -1,8 +1,9 @@
-//! Test-only parity model for completed, validated Full measurements.
+//! Linux and Windows scoring for completed, validated Full measurements.
 //! The live macOS path still calls scripts/cable_speed.py.
+#[cfg(test)]
 use serde::Deserialize;
 
-fn minimum(target: u32, reference: Option<f64>) -> f64 {
+pub fn minimum(target: u32, reference: Option<f64>) -> f64 {
     let baseline = f64::from(target) * 0.8;
     let floor = baseline.max(reference.unwrap_or_default() * 0.9);
     // Like Python round(floor, 1), round the binary float directly to tenths.
@@ -10,7 +11,12 @@ fn minimum(target: u32, reference: Option<f64>) -> f64 {
     format!("{floor:.1}").parse().unwrap()
 }
 
-fn assess(target: u32, peer: Option<u32>, measured: [f64; 2], minimums: [f64; 2]) -> &'static str {
+pub fn assess(
+    target: u32,
+    peer: Option<u32>,
+    measured: [f64; 2],
+    minimums: [f64; 2],
+) -> &'static str {
     if peer.is_some_and(|rate| rate < target) {
         "LIMITED"
     } else if measured[0] < minimums[0] || measured[1] < minimums[1] {
@@ -21,12 +27,14 @@ fn assess(target: u32, peer: Option<u32>, measured: [f64; 2], minimums: [f64; 2]
 }
 
 // Saved reference speeds arrive as strings in the Python results store.
+#[cfg(test)]
 #[derive(Deserialize)]
 struct Reference {
     upload: String,
     download: String,
 }
 
+#[cfg(test)]
 #[derive(Deserialize)]
 struct Case {
     name: String,

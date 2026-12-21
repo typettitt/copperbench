@@ -47,6 +47,10 @@ test("Inspect a Linux link without starting a test", async ({ page }, info) => {
   const panel = page.getByRole("region", { name: "Current Ethernet link" });
   await expect(panel).toContainText("Carrier detected");
   await expect(panel).toContainText("2500 Mbps");
+  const target = page.getByLabel("Target link speed", { exact: true });
+  await expect(target.locator("option:checked")).toHaveText("Auto · 2500 Mbps");
+  await target.selectOption("5000");
+  await expect(page.getByText(/below the 5000 Mbps target/)).toBeVisible();
   await expect(panel.getByText("Unavailable", { exact: true })).toBeVisible();
   await expect(panel.getByText("0", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Run test" })).toHaveCount(0);

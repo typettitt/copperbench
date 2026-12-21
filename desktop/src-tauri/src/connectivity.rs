@@ -83,13 +83,11 @@ pub fn wifi_active() -> Option<bool> {
     None
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", test))]
 mod windows {
     use super::any_active;
     use windows_sys::Win32::NetworkManagement::{
-        IpHelper::{
-            FreeMibTable, GetIfTable2, IF_TYPE_ETHERNET_CSMACD, IF_TYPE_IEEE80211, MIB_IF_ROW2,
-        },
+        IpHelper::{IF_TYPE_ETHERNET_CSMACD, IF_TYPE_IEEE80211, MIB_IF_ROW2},
         Ndis::{
             IfOperStatusUp, MediaConnectStateConnected, MediaConnectStateDisconnected,
             NdisPhysicalMedium802_3, NdisPhysicalMediumNative802_11, NdisPhysicalMediumWirelessLan,
@@ -107,22 +105,28 @@ mod windows {
     const LOW_POWER: u8 = 1 << 6;
     const ENDPOINT: u8 = 1 << 7;
 
+    fn physical(row: &MIB_IF_ROW2, kind: u32) -> bool {
+        row.Type == kind
+            && row.TunnelType == TUNNEL_TYPE_NONE
+            && row.InterfaceAndOperStatusFlags._bitfield & (HARDWARE | FILTER | ENDPOINT)
+                == HARDWARE
+    }
+
+    fn supported(row: &MIB_IF_ROW2) -> bool {
+        let medium = row.PhysicalMediumType;
+        if row.Type == IF_TYPE_IEEE80211 {
+            medium == NdisPhysicalMediumNative802_11 || medium == NdisPhysicalMediumWirelessLan
+        } else {
+            medium == NdisPhysicalMedium802_3
+                && row.InterfaceAndOperStatusFlags._bitfield & CONNECTOR != 0
+        }
+    }
+
     fn active(rows: &[MIB_IF_ROW2], kind: u32) -> Option<bool> {
-        any_active(rows.iter().filter_map(|row| {
+        any_active(rows.iter().filter(|row| physical(row, kind)).map(|row| {
             let flags = row.InterfaceAndOperStatusFlags._bitfield;
-            if row.Type != kind
-                || row.TunnelType != TUNNEL_TYPE_NONE
-                || flags & (HARDWARE | FILTER | ENDPOINT) != HARDWARE
-            {
-                return None;
-            }
-            let medium = row.PhysicalMediumType;
-            let known = if kind == IF_TYPE_IEEE80211 {
-                medium == NdisPhysicalMediumNative802_11 || medium == NdisPhysicalMediumWirelessLan
-            } else {
-                medium == NdisPhysicalMedium802_3 && flags & CONNECTOR != 0
-            };
-            Some(if row.MediaConnectState == MediaConnectStateDisconnected {
+            let known = supported(row);
+            if row.MediaConnectState == MediaConnectStateDisconnected {
                 Some(false)
             // During an adapter transition flags and media status can disagree.
             // Avoid announcing an active link until the snapshot is consistent.
@@ -134,7 +138,7 @@ mod windows {
                 Some(true)
             } else {
                 None
-            })
+            }
         }))
     }
 
@@ -145,22 +149,48 @@ mod windows {
         )
     }
 
-    /// Wi-Fi, Ethernet. Both come from one local IP Helper snapshot.
-    pub fn windows_links() -> (Option<bool>, Option<bool>) {
+    pub(crate) fn adapters(rows: &[MIB_IF_ROW2]) -> Vec<serde_json::Value> {
+        rows.iter().filter(|row| physical(row, IF_TYPE_ETHERNET_CSMACD) && supported(row))
+            .map(|row| {
+                let carrier = active(std::slice::from_ref(row), IF_TYPE_ETHERNET_CSMACD);
+                let bits = row.ReceiveLinkSpeed;
+                // Do not guess a negotiated rate on stale or asymmetric links.
+                let speed = (carrier == Some(true) && bits == row.TransmitLinkSpeed &&
+                    bits > 0 && bits.is_multiple_of(1_000_000)).then_some(bits / 1_000_000);
+                let end = row.Alias.iter().position(|c| *c == 0).unwrap_or(row.Alias.len());
+                let name = String::from_utf16_lossy(&row.Alias[..end]);
+                let packets = |u: u64, other| u.checked_add(other).map(|v| v.to_string());
+                serde_json::json!({
+                    "dev": format!("if{}", row.InterfaceIndex), "name": name, "speed": speed,
+                    "inspection": {
+                        "state": match carrier { Some(true) => "up", Some(false) => "down", None => "unknown" },
+                        "carrier": carrier, "fullDuplex": null,
+                        "rxPackets": packets(row.InUcastPkts, row.InNUcastPkts),
+                        "txPackets": packets(row.OutUcastPkts, row.OutNUcastPkts),
+                        "rxErrors": row.InErrors.to_string(), "txErrors": row.OutErrors.to_string()
+                    }
+                })
+            }).collect()
+    }
+
+    #[cfg(target_os = "windows")]
+    pub fn windows_links() -> (Option<bool>, Option<bool>, Vec<serde_json::Value>) {
+        use windows_sys::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2};
         let mut table = std::ptr::null_mut();
         // SAFETY: GetIfTable2 owns the allocation and provides NumEntries
         // contiguous rows starting at Table. Borrow only until FreeMibTable.
         unsafe {
             if GetIfTable2(&mut table) != 0 || table.is_null() {
-                return (None, None);
+                return (None, None, vec![]);
             }
             let rows = std::slice::from_raw_parts(
                 (&raw const (*table).Table).cast::<MIB_IF_ROW2>(),
                 (*table).NumEntries as usize,
             );
-            let links = classify(rows);
+            let (wifi, wired) = classify(rows);
+            let ports = adapters(rows);
             FreeMibTable(table.cast());
-            links
+            (wifi, wired, ports)
         }
     }
 
@@ -189,6 +219,35 @@ mod windows {
             row.InterfaceAndOperStatusFlags._bitfield =
                 if wifi { HARDWARE } else { HARDWARE | CONNECTOR };
             row
+        }
+
+        #[test]
+        fn inspection_only_reports_supported_ports_and_consistent_speed() {
+            let mut cable = connected(IF_TYPE_ETHERNET_CSMACD);
+            cable.InterfaceIndex = 7;
+            cable.Alias[..3].copy_from_slice(&[85, 83, 66]);
+            cable.ReceiveLinkSpeed = 100_000_000;
+            cable.TransmitLinkSpeed = cable.ReceiveLinkSpeed;
+            cable.InUcastPkts = 1 << 53;
+            cable.InNUcastPkts = 1;
+            cable.OutErrors = 2;
+            let mut virtual_port = cable;
+            virtual_port.InterfaceAndOperStatusFlags._bitfield |= FILTER;
+            let ports = adapters(&[connected(IF_TYPE_IEEE80211), virtual_port, cable]);
+            assert_eq!(ports.len(), 1);
+            assert_eq!(ports[0]["dev"], "if7");
+            assert_eq!(ports[0]["name"], "USB");
+            assert_eq!(ports[0]["speed"], 100);
+            let info = &ports[0]["inspection"];
+            assert_eq!(info["rxPackets"], "9007199254740993");
+            assert_eq!(info["txErrors"], "2");
+            assert!(info["fullDuplex"].is_null());
+            cable.TransmitLinkSpeed *= 10;
+            assert!(adapters(&[cable])[0]["speed"].is_null());
+            cable.ReceiveLinkSpeed = cable.TransmitLinkSpeed;
+            assert_eq!(adapters(&[cable])[0]["speed"], 1000);
+            cable.MediaConnectState = MediaConnectStateDisconnected;
+            assert!(adapters(&[cable])[0]["speed"].is_null());
         }
 
         #[test]
@@ -268,7 +327,7 @@ mod windows {
 }
 
 #[cfg(target_os = "windows")]
-pub use windows::windows_links;
+pub(crate) use windows::{adapters as windows_adapters, windows_links};
 
 #[cfg(test)]
 mod tests {

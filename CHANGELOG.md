@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0
+
+- Run Quick and Full on supported Linux and Windows 11 Ethernet adapters. Both platforms check direct private IPv4 routes, monitor the selected link and measure upload and download separately with iPerf3.
+- Inspect Windows Ethernet link speed and packet counters. Linux and Windows now flag slow links, support server profiles and reference runs, and ask for label confirmation after a detected cable swap.
+- Keep the Run and Cancel buttons visible when setup fields need to scroll.
+
+Linux and Windows support is experimental. Both measurement backends passed Quick and Full on one wired gigabit path. Other link rates, adapter families and disconnects during live tests still need hardware validation.
+
 ## v0.1.3
 
 - Live tests now skip destinations outside the selected Ethernet adapter’s directly connected private IPv4 subnet.

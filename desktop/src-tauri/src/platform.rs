@@ -24,11 +24,26 @@ pub fn probe(_: &Path) -> Result<Vec<Value>> {
         .map_err(|e| format!("Could not read Ethernet interfaces. {e}"))
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 pub fn probe(_: &Path) -> Result<Vec<Value>> {
     Ok(vec![])
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", windows))]
+pub fn run(
+    _: &Path,
+    req: &Request,
+    reference: Option<&Row>,
+    stop: &AtomicBool,
+    emit: &dyn Fn(Value) -> Result<()>,
+) -> Result<Row> {
+    #[cfg(target_os = "linux")]
+    let backend = crate::linux_live::Platform;
+    #[cfg(windows)]
+    let backend = crate::windows_live::Platform::default();
+    crate::live::run(&backend, req, reference, stop, emit)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 pub fn run(
     _: &Path,
     _: &Request,
@@ -36,7 +51,46 @@ pub fn run(
     _: &AtomicBool,
     _: &dyn Fn(Value) -> Result<()>,
 ) -> Result<Row> {
-    Err("Live measurements are available on macOS only.".into())
+    Err("Live measurements are unavailable on this platform.".into())
+}
+
+pub(crate) fn validate_reference(req: &Request, adapter: &str, row: &Row) -> Result<()> {
+    let field = |key: &str| row.get(key).map(String::as_str).unwrap_or("");
+    if req.reference_id.as_deref() != Some(field("id"))
+        || field("mode") != "Full"
+        || field("status") != "PASS"
+        || field("device") != req.device
+        || field("adapter") != adapter
+        || field("server") != req.server
+        || field("target_mbps") != req.target.to_string()
+        || field("peer_mbps") != req.peer.map(|n| n.to_string()).unwrap_or_default()
+        || !field("scenario").is_empty()
+    {
+        return Err("Choose a matching live Full pass for this adapter, target and server.".into());
+    }
+    if time::OffsetDateTime::parse(
+        field("time"),
+        &time::format_description::well_known::Rfc3339,
+    )
+    .is_err()
+    {
+        return Err("The reference timestamp is invalid.".into());
+    }
+    let limit = field("mbps")
+        .parse::<u32>()
+        .ok()
+        .filter(|&n| n >= req.target)
+        .ok_or("The reference link speed is invalid.")?;
+    let ceiling = req.peer.unwrap_or(limit).min(limit);
+    for direction in ["upload_mbps", "download_mbps"] {
+        if !field(direction)
+            .parse::<f64>()
+            .is_ok_and(|n| n > 0.0 && n <= f64::from(ceiling))
+        {
+            return Err("The reference transfer speeds are invalid.".into());
+        }
+    }
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]
@@ -236,43 +290,8 @@ time.sleep(10)
         adapter: &str,
         row: &Row,
     ) -> Result<()> {
+        super::validate_reference(req, adapter, row)?;
         let field = |key: &str| row.get(key).map(String::as_str).unwrap_or("");
-        if req.reference_id.as_deref() != Some(field("id"))
-            || field("mode") != "Full"
-            || field("status") != "PASS"
-            || field("device") != req.device
-            || field("adapter") != adapter
-            || field("server") != req.server
-            || field("target_mbps") != req.target.to_string()
-            || field("peer_mbps") != req.peer.map(|n| n.to_string()).unwrap_or_default()
-            || !field("scenario").is_empty()
-        {
-            return Err(
-                "Choose a matching live Full pass for this adapter, target and server.".into(),
-            );
-        }
-        if time::OffsetDateTime::parse(
-            field("time"),
-            &time::format_description::well_known::Rfc3339,
-        )
-        .is_err()
-        {
-            return Err("The reference timestamp is invalid.".into());
-        }
-        let limit = field("mbps")
-            .parse::<u32>()
-            .ok()
-            .filter(|&n| n >= req.target)
-            .ok_or("The reference link speed is invalid.")?;
-        let ceiling = req.peer.unwrap_or(limit).min(limit);
-        for direction in ["upload_mbps", "download_mbps"] {
-            if !field(direction)
-                .parse::<f64>()
-                .is_ok_and(|n| n > 0.0 && n <= f64::from(ceiling))
-            {
-                return Err("The reference transfer speeds are invalid.".into());
-            }
-        }
         // Only this row is visible to the CLI's timestamp lookup. The CSV
         // writer quotes labels and adapter names. No SQLite-only fields leave.
         let mut writer = csv::Writer::from_path(log).map_err(|e| e.to_string())?;

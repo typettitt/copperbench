@@ -29,12 +29,14 @@ If the session is headless, run `npm run build` from `desktop` after `npm ci` to
 
 ## Choose the next step
 
+For any physical test, leave **Run test** for the user. Verify the platform prerequisites first. Linux and Windows live tests are experimental. Physical validation covers one gigabit path. Quick requires a pingable gateway on the selected private IPv4 subnet. Full adds a [trusted wired iPerf3 peer](docs/PEER.md) and can saturate the LAN.
+
 | User goal | What to do |
 | --- | --- |
 | Install a standalone Mac app | Follow [Build the macOS app](desktop/README.md#build-the-macos-app). Verify the signature and report the absolute app path. Check for an existing installation before copying. |
-| Test a cable on a Mac | Follow [Test a cable](README.md#test-a-cable). Quick needs a wired gateway. Full adds a [trusted iPerf3 peer](docs/PEER.md) and can saturate the LAN. Leave the live test for the user to start. |
-| Inspect a Linux adapter | Select a [supported wired adapter](docs/LINUX_TESTING.md#launch-the-app) in the dashboard. |
-| Check Windows 11 connectivity | Build the [release executable](docs/WINDOWS_TESTING.md#check-link-status) for Ethernet and Wi-Fi availability. |
+| Test a cable on a Mac | Follow [Test a cable](README.md#test-a-cable). Check Xcode Command Line Tools and the Mac iPerf3 client for Full. |
+| Inspect or test on Linux | Select a supported wired adapter. For [live checks](docs/LINUX_TESTING.md#live-checks), check iproute2 and ICMP permissions. Full needs iPerf3 with `--bind-dev`. |
+| Inspect or test on Windows 11 | Check [link status](docs/WINDOWS_TESTING.md#check-link-status). For [live checks](docs/WINDOWS_TESTING.md#live-checks), check Windows PowerShell and strong-host IPv4 operation. Full needs a trusted `iperf3.exe` on `PATH`. |
 | Connect an agent | Use the [OpenCode simulation](mcp/README.md#try-a-simulation-in-opencode) for a demo or the [Mac peer workflow](mcp/README.md#prepare-a-peer-and-open-copperbench) for a user-approved Linux peer. Keep the profiles separate. |
 
 When handing off, say what ran, what you verified and how to reopen the app. If a step failed, give the failing command and the first actionable error. Keep private addresses, keys and logs out of shared reports.

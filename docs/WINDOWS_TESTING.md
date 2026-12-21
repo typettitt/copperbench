@@ -10,7 +10,7 @@ npm.cmd ci
 npm.cmd run tauri dev
 ```
 
-Select **Demo adapter**, choose **Full** and click **Run simulation**. The app saves a simulated result in **History**. You can try this on Wi-Fi. Live Quick and Full tests require macOS.
+Select **Demo adapter**, choose **Full** and click **Run simulation**. The app saves a simulated result in **History**. You can try this on Wi-Fi. Live checks are experimental. The Windows x64 measurement backend passed Quick and Full against a wired Linux peer on a gigabit path. This headless check did not exercise the Windows desktop UI.
 
 ## Check link status
 
@@ -22,6 +22,19 @@ if ($LASTEXITCODE -eq 0) { .\src-tauri\target\release\copperbench.exe }
 ```
 
 Choose **Refresh adapters** to check again. The release build omits the demo controls.
+
+Select a supported physical Ethernet adapter. CopperBench reads the Windows IP Helper interface table locally. Some drivers omit physical connector information and will only contribute to the connection summary. Packet and error totals can include earlier cables. Idle inspection leaves duplex unknown. Live tests query it separately. Speed is hidden when disconnected, when link state is uncertain or when the two directions disagree.
+
+To verify the display on hardware, leave Wi-Fi on and select a gigabit adapter. Compare its speed with PowerShell `Get-NetAdapter`. With **Target link speed** set to 1000 Mbps, a port limited to 100 Mbps should trigger a warning. Select 100 Mbps to clear it. Unplug the cable and check that the speed clears without switching to another adapter. Reconnect and confirm that the link updates. These checks send no test traffic.
+
+## Live checks
+
+Select a supported physical Ethernet adapter in the development or release build. Open **Link details** to inspect the link. Use a unique private IPv4 address and a single gateway on the selected subnet. The Windows backend binds traffic to the Ethernet source address and checks direct routes. It rejects weak-host sending or receiving on any IPv4 interface to avoid fallback through another adapter.
+
+- **Quick** uses Windows IP Helper for gateway pings and Windows PowerShell `Get-NetAdapter` to verify full duplex. If the driver cannot report duplex, the test cannot confirm a pass.
+- **Full** also needs a trusted `iperf3.exe` in an absolute directory on `PATH` and a [wired iPerf3 peer](PEER.md) on the same subnet. Each direction can saturate the LAN for five seconds.
+
+Follow [Test a cable](../README.md#test-a-cable). If the route or host configuration cannot be verified, review the network configuration before retrying. Keep existing security policies in place.
 
 ## Run the Windows test suite
 
@@ -41,7 +54,7 @@ pwsh -NoProfile -File .\scripts\test-windows.ps1 -Run
 
 Add `-Native` in a signed-in desktop session to include the hidden Tauri WebView2 smoke test with in-memory history. The runner rejects this option in session 0 or a non-interactive environment before creating a workspace. WebView2 can return `0x80070578` (invalid window handle) without a signed-in desktop. Use `-Run` alone for SSH. See [Microsoft's guidance on WebView2 and session 0](https://learn.microsoft.com/en-us/troubleshoot/microsoft-edge/development/webview2-fails-as-system-user).
 
-Record the Windows build, WebView2 version and each suite's outcome. Installer behavior, visible scaling and physical Ethernet still require separate validation.
+Record the Windows build, WebView2 version and each suite's outcome. Installer behavior, visible scaling and physical disconnects during a test still require separate validation.
 
 The script requests below-normal priority and uses one Cargo job, one Rust test thread and one Playwright worker. It omits Rust debug symbols to reduce temporary disk use. These settings do not cap total CPU or memory. A cold build can consume several GB. Package and browser downloads require internet access. The simulated browser suite starts Vite on loopback port 1420. Leave the port free.
 

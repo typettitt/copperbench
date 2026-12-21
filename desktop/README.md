@@ -2,7 +2,7 @@
 
 ## Try the dashboard
 
-Install Node.js 24, stable Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. On macOS, install Xcode Command Line Tools with `xcode-select --install` if needed. Live tests use `/usr/bin/python3`. If Cargo is missing after installing Rust, run `source "$HOME/.cargo/env"` in your Mac terminal.
+Install Node.js 24, stable Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. On macOS, install Xcode Command Line Tools with `xcode-select --install` if needed. Mac live tests use `/usr/bin/python3`. If Cargo is missing after installing Rust, run `source "$HOME/.cargo/env"` in your Mac terminal.
 
 From the repository root, run
 
@@ -20,11 +20,9 @@ Use the desktop window for these steps. Opening Vite in a browser alone leaves t
 
 ## Use a physical connection
 
-On macOS, select your Ethernet adapter and run **Quick** first. For upload and download measurements, [set up a wired iPerf3 peer](../docs/PEER.md) and choose **Full**. You can use a [reference run](#reference-runs) to compare throughput against a known-good cable.
+Select your Ethernet adapter, set the target link speed and try **Quick** first. For **Full**, install iPerf3 on the client and [set up a trusted wired peer](../docs/PEER.md) on the same private IPv4 subnet. See [reference runs](#reference-runs) for comparisons against a known-good cable.
 
-On Linux, select a supported wired adapter to inspect its link state, speed, duplex and interface counters. CopperBench reads sysfs on each idle refresh without sending test traffic. Cumulative errors can predate the current cable. An unavailable counter is distinct from zero. The driver filter omits some real adapters and cannot identify every emulated device. Debug builds in virtual machines can use the demo adapter.
-
-On Windows 11, use the [release build](../docs/WINDOWS_TESTING.md#check-link-status) to see Ethernet and Wi-Fi availability. Live cable tests require macOS.
+On [Linux](../docs/LINUX_TESTING.md#live-checks) and [Windows 11](../docs/WINDOWS_TESTING.md#live-checks), live tests are experimental. Physical validation covers one gigabit path. Open **Link details** to inspect the adapter before testing. Packet and error totals can predate the current cable. Some drivers omit required information, and adapters without live support may only show inspection controls.
 
 ## Build the macOS app
 
@@ -56,9 +54,9 @@ fi
 
 ## Connection and results
 
-While the window is visible and idle, CopperBench checks the local link about every 1.75 seconds. Probing pauses during measurements. The header shows the current connection independently of the saved result. Windows reports link availability only. On macOS, losing the selected Ethernet link dims the instrument and blocks live tests even when Wi-Fi is active. Full tests also require a verified direct route through that adapter. Saved history remains available. Debug builds also retain simulation access.
+While the window is visible and idle, CopperBench checks the local link about every 1.75 seconds. Probing pauses during measurements. The header shows the current connection independently of the saved result. Set the target speed to flag a slow link without sending traffic. Losing the selected Ethernet link dims the instrument and blocks live tests even when Wi-Fi is active. Full tests also require a verified direct route through that adapter. Saved history remains available. Debug builds also retain simulation access.
 
-After a confirmed disconnect and reconnect of the selected live Mac adapter, change the label or choose **Reuse label**. A new test always requires a separate click. A brief link interruption between probes may go undetected.
+After a confirmed disconnect and reconnect of the selected live adapter, change the label or choose **Reuse label**. A new test always requires a separate click. A brief link interruption between probes may go undetected.
 
 Cable labels are optional. Leave the field empty to save a run as **Unlabeled**. For numbered labels, **Next 02** advances Desk 01 to Desk 02 without starting a test. Full gauges mark saved minimum rates when available. Quick results leave unmeasured throughput blank.
 
@@ -76,11 +74,11 @@ Import trusted UTF-8 files only. A single import accepts 32 MiB, 50,000 data row
 
 ## Reference runs
 
-For a live Full check on Mac, choose **Reference run** when a matching saved pass is available. Each direction must meet the higher of 80% of the target or 90% of the reference rate, rounded to one decimal place. Use a known-good cable on the same path. Compatible imported rows can appear here, so select only measurements you trust. The adapter, target, peer and server must match. **No reference** restores the standard thresholds. A history pin alone never changes scoring.
+For a live Full check, choose **Reference run** when a matching saved pass is available. Each direction must meet the higher of 80% of the target or 90% of the reference rate, rounded to one decimal place. Use a known-good cable on the same path. Compatible imported rows can appear here, so select only measurements you trust. The adapter, target, peer and server must match. **No reference** restores the standard thresholds. A history pin alone never changes scoring.
 
 ## Local server profiles
 
-In a Full test on a live Mac adapter, save a private IPv4 address under a name and optionally record the server link speed. Select a saved profile to use it, edit or delete it, or choose Custom to enter a temporary address. Profiles are stored locally in the WebView. Quick checks and simulations omit saved endpoints. See [wired peer setup and troubleshooting](../docs/PEER.md).
+In a Full test on a live adapter, save a private IPv4 address under a name and optionally record the server link speed. Select a saved profile to use it, edit or delete it, or choose Custom to enter a temporary address. Profiles are stored locally in the WebView. Quick checks and simulations omit saved endpoints. See [wired peer setup and troubleshooting](../docs/PEER.md).
 
 ## Choosing speeds
 
@@ -92,12 +90,12 @@ In a Full test on a live Mac adapter, save a private IPv4 address under a name a
 
 The stage strip follows actual link, ping and transfer events. Ping shows the number of replies out of 50. Live upload and download gauges show a measured average only after iPerf3 finishes that direction. A dash means no value is available. The orange marker is the minimum for passing, not a measured speed. The chart plots received replies in order. Simulations use synthetic data.
 
-Sample updates go directly to the chart and reply counter. There is no additional polling during the test or per-frame JavaScript timer. The simulator keeps all 50 readings and sends up to 11 sample updates per run. A hardware comparison with the UI on and off is still required to quantify measurement overhead.
+Sample updates go directly to the chart and reply counter. The UI pauses idle polling during the test. Native checks continue to monitor the selected network path. The simulator keeps all 50 readings and sends up to 11 sample updates per run. A hardware comparison with the UI on and off is still required to quantify measurement overhead.
 
 ## Architecture
 
 - `src/useDiagnostics.ts` handles adapter selection, the Tauri event channel, cancellation and history. `Readings.tsx` and `HistoryPanel.tsx` render the active or selected result.
-- `src-tauri/src/main.rs` owns single-run state and native file dialogs. `engine.rs` validates requests and simulates the version 1 event and result contract. `platform.rs` routes physical Mac tests to the bundled scripts. Those scripts still score physical runs.
+- `src-tauri/src/main.rs` owns single-run state and native file dialogs. `engine.rs` validates requests and simulates the version 1 event and result contract. `platform.rs` routes physical Mac tests to the bundled scripts. Those scripts score Mac runs. Linux and Windows share orchestration in `live.rs` and scoring in `scoring.rs`. The platform backends in `linux_live.rs` and `windows_live.rs` handle routes, interface binding and measurement tools.
 - `store.rs` keeps completed runs in `runs.sqlite3` in the application-local data directory for `app.copperbench.desktop`. This is separate from the SwiftUI CSV. History shows the latest 200 inserts. Simulations use device `demo`. CSV import appends rows in a transaction, including duplicates if you repeat an import. Export includes all runs, addresses, labels and traces. Keep it private.
 - The [test guide](../CONTRIBUTING.md) separates shared Rust scoring checks, the Mac bridge, mocked browser interactions, the native WebView and physical hardware.
 

@@ -46,7 +46,9 @@ async function release(
               return {
                 ports: current,
                 route:
-                  launchPeer && args.peer === launchPeer.server ? "en7" : null,
+                  launchPeer && args.peer === launchPeer.server
+                    ? "en7"
+                    : sessionStorage.getItem("route"),
                 wired: platform === "windows" || current.length > 0,
                 wifi: true,
               };
@@ -180,7 +182,58 @@ test("Windows release shows connection status and keeps synthetic history distin
   expect(starts).toEqual([]);
 });
 
-test("Linux release only offers link inspection", async ({ page }) => {
+test("Windows inspects the selected link without live traffic", async ({
+  page,
+}) => {
+  const inspection = {
+    state: "up",
+    carrier: true,
+    fullDuplex: null,
+    rxPackets: "9007199254740993",
+    txPackets: "10",
+    rxErrors: "0",
+    txErrors: "2",
+  };
+  const fast = { dev: "if3", name: "Ethernet", speed: 1000, inspection };
+  const slow = { dev: "if7", name: "Dock", speed: 100, inspection };
+  const { adapter, starts, run } = await release(page, "windows", [fast, slow]);
+  const panel = page.getByRole("region", { name: "Current Ethernet link" });
+  await expect(panel).toContainText("1000 Mbps");
+  await adapter.selectOption("if7");
+  await expect(panel).toContainText("100 Mbps");
+  const warning = page.getByText(/below the 1000 Mbps target/);
+  await expect(warning).toBeVisible();
+  const target = page.getByLabel("Target link speed", { exact: true });
+  await target.selectOption("100");
+  await expect(warning).toHaveCount(0);
+  await adapter.selectOption("if3");
+  await expect(target).toHaveValue("auto");
+  await adapter.selectOption("if7");
+  await expect(target).toHaveValue("100");
+  await target.selectOption("auto");
+  await expect(warning).toBeVisible();
+  await expect(panel).toContainText("9,007,199,254,740,993");
+  await expect(panel).toContainText("Unknown");
+  await updatePorts(page, [
+    fast,
+    {
+      ...slow,
+      speed: null,
+      inspection: { ...inspection, carrier: false, state: "down" },
+    },
+  ]);
+  await expect(panel).toContainText("No carrier");
+  await expect(warning).toHaveCount(0);
+  await expect(panel).not.toContainText("100 Mbps");
+  await expect(adapter).toHaveValue("if7");
+  await expect(run).toHaveCount(0);
+  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 840);
+  expect(starts).toEqual([]);
+});
+
+test("Linux ports without live capability only offer inspection", async ({
+  page,
+}) => {
   const { starts, run } = await release(page, "linux", [
     {
       ...dock,
@@ -312,3 +365,140 @@ test("peer handoff blocks a route outside Ethernet and leaves unknown speed blan
   ).toBeVisible();
   expect(starts).toEqual([]);
 });
+
+for (const platform of ["linux", "windows"]) {
+  test(
+    platform + " live ports gate Full by route and Quick by carrier",
+    async ({ page }, info) => {
+      await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+      const dev = platform === "linux" ? "enp1s0" : "if7";
+      const inspection = {
+        state: "up",
+        carrier: true,
+        fullDuplex: true,
+        rxPackets: "100",
+        txPackets: "20",
+        rxErrors: "0",
+        txErrors: "1",
+      };
+      const port = { dev, name: "Wired", speed: 1000, inspection, live: true };
+      const server = "10.42.0.50";
+      await page.addInitScript(
+        (server) =>
+          localStorage.setItem(
+            "copperbench.serverProfiles.v1",
+            JSON.stringify([{ name: "Bench", server, peer: 1000 }]),
+          ),
+        server,
+      );
+      const { adapter, starts, run } = await release(
+        page,
+        platform,
+        [{ ...port, dev: "other", live: false }, port],
+        [
+          {
+            ...saved,
+            device: dev,
+            adapter: port.name,
+            server,
+            mode: "Full",
+            target_mbps: "1000",
+            mbps: "1000",
+            peer_mbps: "1000",
+            upload_mbps: "905",
+            download_mbps: "927",
+          },
+        ],
+      );
+      await expect(adapter).toHaveValue(dev);
+      await page.getByText("Link details", { exact: true }).click();
+      await expect(
+        page.getByRole("region", { name: "Current Ethernet link" }),
+      ).toContainText("Carrier detected");
+      await page.getByText("Link details", { exact: true }).click();
+      await page
+        .getByLabel("Server profile", { exact: true })
+        .selectOption({ label: "Bench" });
+      await page.getByLabel("Reference run", { exact: true }).selectOption("1");
+      await expect(page.locator(".source")).toContainText("Route unverified");
+      await expect(run).toBeDisabled();
+      await page.evaluate(() => sessionStorage.setItem("route", "other"));
+      await updatePorts(page, [port]);
+      await expect(page.locator(".source")).toContainText("Different route");
+      await expect(run).toBeDisabled();
+      await page.evaluate((dev) => sessionStorage.setItem("route", dev), dev);
+      await updatePorts(page, [port]);
+      await expect(run).toBeEnabled();
+      for (const [width, height] of [
+        [1160, 800],
+        [840, 660],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await expect(page.locator("body")).toHaveJSProperty(
+          "scrollWidth",
+          width,
+        );
+        await expect(run).toBeInViewport({ ratio: 1 });
+        const scroll = page.locator(".setupScroll");
+        const instructions = page.locator("form > small");
+        const box = await scroll.boundingBox();
+        const hint = await instructions.boundingBox();
+        expect(box!.y + box!.height).toBeLessThanOrEqual(hint!.y);
+        await page
+          .getByLabel("Reference run", { exact: true })
+          .scrollIntoViewIfNeeded();
+        await expect(
+          page.getByLabel("Reference run", { exact: true }),
+        ).toBeInViewport({ ratio: 1 });
+        await page.screenshot({
+          path: info.outputPath(platform + "-" + width + ".png"),
+        });
+      }
+      await run.click();
+      await expect.poll(() => starts.length).toBe(1);
+      expect(starts[0]).toMatchObject({
+        device: dev,
+        server,
+        peer: 1000,
+        referenceId: "1",
+        full: true,
+      });
+      await page.getByRole("button", { name: "Quick", exact: true }).click();
+      await updatePorts(page, [
+        { ...port, inspection: { ...inspection, carrier: null } },
+      ]);
+      await expect(run).toBeDisabled();
+      await expect(page.locator(".source")).toContainText(
+        "Ethernet link unknown",
+      );
+      await updatePorts(page, [port]);
+      await expect(run).toBeEnabled();
+      const label = page.getByRole("textbox", {
+        name: "Cable label",
+        exact: true,
+      });
+      await label.fill("Jack 01");
+      await updatePorts(page, [
+        { ...port, inspection: { ...inspection, carrier: false } },
+      ]);
+      await expect(run).toBeDisabled();
+      await page.clock.runFor(650);
+      await updatePorts(page, [port]);
+      await expect(label).toHaveAccessibleDescription(/Ethernet reconnected/);
+      await expect(run).toBeDisabled();
+      await label.fill("Jack 02");
+      await run.click();
+      await expect.poll(() => starts.length).toBe(2);
+      expect(starts[1]).toMatchObject({
+        device: dev,
+        server: "",
+        peer: null,
+        full: false,
+      });
+      expect(starts[1]).not.toHaveProperty("referenceId");
+      await updatePorts(page, [{ ...port, live: false }]);
+      await expect(run).toHaveCount(0);
+      await expect(page.locator("form")).toContainText("inspection only");
+    },
+  );
+}

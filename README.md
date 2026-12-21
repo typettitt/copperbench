@@ -58,14 +58,14 @@ The demo is available in debug builds on all three platforms. For physical conne
 | Platform | What you can check |
 | --- | --- |
 | [macOS](desktop/README.md) | Run live Quick and Full tests with a wired adapter and Xcode Command Line Tools. |
-| [Linux](docs/LINUX_TESTING.md) | Inspect supported wired adapters for speed, duplex and error counters. |
-| [Windows 11](docs/WINDOWS_TESTING.md) | Check Ethernet and Wi-Fi availability in a release build. |
+| [Linux](docs/LINUX_TESTING.md) | Inspect wired links and try experimental Quick and Full tests with iproute2 and Linux ICMP socket access. |
+| [Windows 11](docs/WINDOWS_TESTING.md) | Inspect wired links and try experimental Quick and Full tests with Windows IP Helper and Windows PowerShell. |
 
 ## Test a cable
 
-Live tests require a Mac with a wired connection and a gateway that answers pings. For a standalone app, [build the macOS bundle](desktop/README.md#build-the-macos-app).
+Linux and Windows passed Quick and Full on one wired gigabit path using the desktop measurement backends over SSH. Testing with other adapter families, link rates and physical disconnects is still open. Check the platform guide above before testing. On all platforms, use a supported wired adapter with a private IPv4 address and a gateway that answers pings on the same subnet. CopperBench stops if it cannot verify a direct route through the selected adapter.
 
-1. **Start with Quick.** Connect a known-good cable and choose your Ethernet adapter. Set the target to the speed you expect. Quick checks the negotiated link, duplex, interface errors and 50 pings to your IPv4 gateway.
+1. **Start with Quick.** Connect a known-good cable and choose your Ethernet adapter. Set the target to the speed you expect. Quick checks the negotiated link and duplex before sending 50 pings to the gateway and checking interface errors. A slower link can end the test early.
 2. **Add Full for throughput.** Use [iPerf3 and a trusted wired peer](docs/PEER.md) on the same subnet. CopperBench measures upload and download separately. The transfers can briefly saturate your LAN.
 3. **Change one thing.** Select the result in History and choose **Pin baseline**. Keep the same ports, peer and settings. Swap the cable and run again to see the difference.
 

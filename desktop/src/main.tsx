@@ -130,10 +130,11 @@ function App() {
   const primary = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const selected = !!row.id;
-  const inspection = port?.inspection;
+  const inspection = canTest ? undefined : port?.inspection;
   const simulation = runtime?.simulation === true;
   const readOnly = !canTest;
   const windowsStatus = !simulation && runtime?.platform === "windows";
+  const showPicker = !windowsStatus || !!ports.length || !!device;
   const refreshButton = (
     <button
       type="button"
@@ -143,7 +144,7 @@ function App() {
       onClick={refresh}
     >
       <RefreshCw />
-      {windowsStatus && "Refresh adapters"}
+      {!showPicker && "Refresh adapters"}
     </button>
   );
   const standby = modeError
@@ -160,7 +161,7 @@ function App() {
     : !runtime || (!network && !probeError)
       ? "Looking for Ethernet adapters."
       : runtime.platform === "windows"
-        ? "Windows shows connection status and saved results. Live cable tests are unavailable."
+        ? "Windows shows connection status and saved results. Connect a supported Ethernet adapter to inspect it."
         : "Connect a supported Ethernet adapter. This view refreshes automatically.";
   const mismatch = wrongRoute && privateIPv4(server);
   const unavailable = canTest && !busy && (linkDown || mismatch);
@@ -179,38 +180,67 @@ function App() {
               : "No Ethernet link"
         : !port
           ? "Adapter unavailable"
-          : recovering
-            ? "Checking Ethernet link…"
-            : linkDown
-              ? wireless
-                ? "Wi-Fi · No Ethernet link"
-                : "No Ethernet link"
-              : mismatch
-                ? network.route
-                  ? "Different route"
-                  : "Route unverified"
-                : "Ethernet · " +
-                  device +
-                  (port.speed ? " · " + port.speed + " Mbps" : "");
-  const advice = recovering
-    ? "Confirming the Ethernet connection…"
-    : linkDown
-      ? "Connect the selected Ethernet adapter to run a live test."
-      : mismatch
-        ? "Choose a server directly reachable through the selected adapter."
-        : "";
+          : port.inspection?.carrier === null
+            ? "Ethernet link unknown"
+            : recovering
+              ? "Checking Ethernet link…"
+              : linkDown
+                ? wireless
+                  ? "Wi-Fi · No Ethernet link"
+                  : "No Ethernet link"
+                : mismatch
+                  ? network.route
+                    ? "Different route"
+                    : "Route unverified"
+                  : "Ethernet · " +
+                    device +
+                    (port.speed ? " · " + port.speed + " Mbps" : "");
+  const advice =
+    port?.inspection?.carrier === null
+      ? "Waiting for the adapter to confirm its link."
+      : recovering
+        ? "Confirming the Ethernet connection…"
+        : linkDown
+          ? "Connect the selected Ethernet adapter to run a live test."
+          : mismatch
+            ? "Choose a server directly reachable through the selected adapter."
+            : "";
   const speedWarning =
     !demo && port?.speed && port.speed < target
       ? `Connected at ${port.speed} Mbps, below the ${target} Mbps target. Check the cable and both ports.`
       : full && peer && peer < target
         ? `The ${peer} Mbps server port cannot verify ${target} Mbps. You can still test this link.`
         : "";
+  const targetPicker = (
+    <div>
+      <FieldHelp label="Target link speed" htmlFor="target-speed">
+        Choose what you expect from this Ethernet connection. Auto starts at
+        1000 Mbps and remembers faster links on this adapter until you quit. It
+        cannot detect the cable rating. This is not your internet speed.
+      </FieldHelp>
+      <select
+        id="target-speed"
+        value={!demo && automatic ? "auto" : target}
+        onChange={(e) => {
+          setTarget(e.target.value === "auto" ? undefined : +e.target.value);
+          if (+e.target.value === 100 && scenario === "downshift")
+            setScenario("healthy");
+        }}
+      >
+        {!demo && <option value="auto">Auto · {suggested} Mbps</option>}
+        {rates.map((n) => (
+          <option key={n} value={n}>
+            {n} Mbps
+          </option>
+        ))}
+      </select>
+    </div>
+  );
   const invalid =
     readOnly ||
     unavailable ||
     needsLabel ||
     routePending ||
-    !!inspection ||
     (!demo && (!port || (full && !privateIPv4(server)))) ||
     (scenario === "downshift" && demo && target === 100);
   return (
@@ -265,181 +295,188 @@ function App() {
             }
           }}
         >
-          <fieldset disabled={busy}>
-            <h2>{readOnly ? "Link inspection" : "Test setup"}</h2>
-            {windowsStatus ? (
-              <section className="linkDetails" aria-label="Network connections">
-                <dl>
-                  <dt>Ethernet</dt>
-                  <dd>{connection(network?.wired)}</dd>
-                  <dt>Wi-Fi</dt>
-                  <dd>{connection(network?.wifi)}</dd>
-                </dl>
-                {refreshButton}
-              </section>
-            ) : (
-              <div>
-                <label htmlFor="adapter">Ethernet adapter</label>
-                <div className="adapter">
-                  <select
-                    id="adapter"
-                    value={device}
-                    disabled={!runtime || (!simulation && !ports.length)}
-                    onChange={(e) => {
-                      setDevice(e.target.value);
-                      setProfile("");
-                      setServer("");
-                      setPeer(0);
-                      setLabel("");
-                    }}
-                  >
-                    {simulation && <option value="demo">Demo adapter</option>}
-                    {ports.map((p) => (
-                      <option key={p.dev} value={p.dev}>
-                        {p.name} · {p.dev}
-                      </option>
-                    ))}
-                    {!demo && !port && (
-                      <option value={device}>
-                        {device ? device + " · Disconnected" : "None available"}
-                      </option>
-                    )}
-                  </select>
-                  {refreshButton}
-                </div>
-              </div>
-            )}
-            {probeError && <small>{probeError}</small>}
-            {inspection && port ? (
-              <AdapterDetails info={inspection} speed={port.speed} />
-            ) : canTest ? (
-              <>
-                {demo && (
-                  <label>
-                    Simulation
+          <div className="setupScroll">
+            <fieldset disabled={busy}>
+              <h2>{readOnly ? "Link inspection" : "Test setup"}</h2>
+              {windowsStatus && readOnly && (
+                <section
+                  className="linkDetails"
+                  aria-label="Network connections"
+                >
+                  <dl>
+                    <dt>Ethernet</dt>
+                    <dd>{connection(network?.wired)}</dd>
+                    <dt>Wi-Fi</dt>
+                    <dd>{connection(network?.wifi)}</dd>
+                  </dl>
+                  {!showPicker && refreshButton}
+                </section>
+              )}
+              {showPicker && (
+                <div>
+                  <label htmlFor="adapter">Ethernet adapter</label>
+                  <div className="adapter">
                     <select
-                      value={scenario}
-                      onChange={(e) => setScenario(e.target.value)}
-                    >
-                      <option value="healthy">Healthy connection</option>
-                      <option value="slow" disabled={!full}>
-                        Slow download
-                      </option>
-                      <option value="loss">Packet loss</option>
-                      <option value="downshift" disabled={target === 100}>
-                        100 Mbps downshift
-                      </option>
-                      <option value="busy" disabled={!full}>
-                        Server busy
-                      </option>
-                    </select>
-                  </label>
-                )}
-                <div>
-                  <label htmlFor="cable-label">Cable label</label>
-                  <div className="cableLabelRow">
-                    <input
-                      id="cable-label"
-                      aria-describedby={
-                        needsLabel && !linkDown ? "swap-hint" : undefined
-                      }
-                      placeholder="Optional"
-                      maxLength={120}
-                      value={label}
-                      onChange={(e) => setLabel(e.target.value)}
-                    />
-                    <NextCable label={label} onChoose={setLabel} />
-                  </div>
-                  {needsLabel && !linkDown && (
-                    <div className="swapPrompt">
-                      <span id="swap-hint" role="status">
-                        Ethernet reconnected. Enter a new label or reuse this
-                        one.
-                      </span>
-                      <button type="button" onClick={reuse}>
-                        Reuse label
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <div>
-                  <FieldHelp label="Target link speed" htmlFor="target-speed">
-                    Choose what you expect from this Ethernet connection. Auto
-                    starts at 1000 Mbps and remembers faster links on this
-                    adapter until you quit. It cannot detect the cable rating.
-                    This is not your internet speed.
-                  </FieldHelp>
-                  <select
-                    id="target-speed"
-                    value={!demo && automatic ? "auto" : target}
-                    onChange={(e) => {
-                      setTarget(
-                        e.target.value === "auto" ? undefined : +e.target.value,
-                      );
-                      if (+e.target.value === 100 && scenario === "downshift")
-                        setScenario("healthy");
-                    }}
-                  >
-                    {!demo && (
-                      <option value="auto">Auto · {suggested} Mbps</option>
-                    )}
-                    {rates.map((n) => (
-                      <option key={n} value={n}>
-                        {n} Mbps
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <FieldHelp label="Test mode">
-                    Quick checks the link, gateway replies and errors. Full also
-                    measures upload and download using an iPerf3 server on your
-                    local network.
-                  </FieldHelp>
-                  <div className="switch">
-                    {["Quick", "Full"].map((name, i) => (
-                      <button
-                        type="button"
-                        key={name}
-                        aria-pressed={full === !!i}
-                        onClick={() => {
-                          setFull(!!i);
-                          if (!i && ["slow", "busy"].includes(scenario))
-                            setScenario("healthy");
-                        }}
-                      >
-                        {name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {full &&
-                  (demo ? (
-                    <ServerLink peer={peer} change={setPeer} />
-                  ) : (
-                    <ServerProfiles
-                      current={{ name: profile, server, peer }}
-                      choose={(value) => {
-                        setProfile(value.name);
-                        setServer(value.server);
-                        setPeer(value.peer);
+                      id="adapter"
+                      value={device}
+                      disabled={!runtime || (!simulation && !ports.length)}
+                      onChange={(e) => {
+                        setDevice(e.target.value);
+                        setProfile("");
+                        setServer("");
+                        setPeer(0);
+                        setLabel("");
                       }}
+                    >
+                      {simulation && <option value="demo">Demo adapter</option>}
+                      {ports.map((p) => (
+                        <option key={p.dev} value={p.dev}>
+                          {p.name} · {p.dev}
+                        </option>
+                      ))}
+                      {!demo && !port && (
+                        <option value={device}>
+                          {device
+                            ? device + " · Disconnected"
+                            : "None available"}
+                        </option>
+                      )}
+                    </select>
+                    {refreshButton}
+                  </div>
+                </div>
+              )}
+              {probeError && <small>{probeError}</small>}
+              {inspection && port ? (
+                <>
+                  {targetPicker}
+                  <AdapterDetails info={inspection} speed={port.speed} />
+                </>
+              ) : canTest ? (
+                <>
+                  {port?.inspection && (
+                    <details className="adapterInspection">
+                      <summary>Link details</summary>
+                      <AdapterDetails
+                        info={port.inspection}
+                        speed={port.speed}
+                      />
+                      {windowsStatus && (
+                        <p>Wi-Fi · {connection(network?.wifi)}</p>
+                      )}
+                    </details>
+                  )}
+                  {demo && (
+                    <label>
+                      Simulation
+                      <select
+                        value={scenario}
+                        onChange={(e) => setScenario(e.target.value)}
+                      >
+                        <option value="healthy">Healthy connection</option>
+                        <option value="slow" disabled={!full}>
+                          Slow download
+                        </option>
+                        <option value="loss">Packet loss</option>
+                        <option value="downshift" disabled={target === 100}>
+                          100 Mbps downshift
+                        </option>
+                        <option value="busy" disabled={!full}>
+                          Server busy
+                        </option>
+                      </select>
+                    </label>
+                  )}
+                  <div>
+                    <label htmlFor="cable-label">Cable label</label>
+                    <div className="cableLabelRow">
+                      <input
+                        id="cable-label"
+                        aria-describedby={
+                          needsLabel && !linkDown ? "swap-hint" : undefined
+                        }
+                        placeholder="Optional"
+                        maxLength={120}
+                        value={label}
+                        onChange={(e) => setLabel(e.target.value)}
+                      />
+                      <NextCable label={label} onChoose={setLabel} />
+                    </div>
+                    {needsLabel && !linkDown && (
+                      <div className="swapPrompt">
+                        <span id="swap-hint" role="status">
+                          Ethernet reconnected. Enter a new label or reuse this
+                          one.
+                        </span>
+                        <button type="button" onClick={reuse}>
+                          Reuse label
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {targetPicker}
+                  <div>
+                    <FieldHelp label="Test mode">
+                      Quick checks the link, gateway replies and errors. Full
+                      also measures upload and download using an iPerf3 server
+                      on your local network.
+                    </FieldHelp>
+                    <div className="switch">
+                      {["Quick", "Full"].map((name, i) => (
+                        <button
+                          type="button"
+                          key={name}
+                          aria-pressed={full === !!i}
+                          onClick={() => {
+                            setFull(!!i);
+                            if (!i && ["slow", "busy"].includes(scenario))
+                              setScenario("healthy");
+                          }}
+                        >
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {full &&
+                    (demo ? (
+                      <ServerLink peer={peer} change={setPeer} />
+                    ) : (
+                      <ServerProfiles
+                        current={{ name: profile, server, peer }}
+                        choose={(value) => {
+                          setProfile(value.name);
+                          setServer(value.server);
+                          setPeer(value.peer);
+                        }}
+                      />
+                    ))}
+                  {full && !demo && (
+                    <Reference
+                      {...referenceContext}
+                      value={reference?.id ?? ""}
+                      onChange={setReferenceId}
                     />
-                  ))}
-                {full && !demo && (
-                  <Reference
-                    {...referenceContext}
-                    value={reference?.id ?? ""}
-                    onChange={setReferenceId}
-                  />
-                )}
-              </>
-            ) : null}
-          </fieldset>
+                  )}
+                </>
+              ) : null}
+            </fieldset>
+          </div>
           {readOnly ? (
-            <small>
-              {inspection ? "Live tests are unavailable on Linux." : guidance}
-            </small>
+            inspection &&
+            inspection.carrier &&
+            port?.speed &&
+            port.speed < target ? (
+              <small role="status" className="blockedHint">
+                {speedWarning}
+              </small>
+            ) : (
+              <small>
+                {inspection
+                  ? "This adapter supports inspection only."
+                  : guidance}
+              </small>
+            )
           ) : (
             <>
               <small
